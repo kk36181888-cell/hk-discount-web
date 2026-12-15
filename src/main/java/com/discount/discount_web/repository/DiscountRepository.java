@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface DiscountRepository extends JpaRepository<Discount, Long> {
@@ -33,6 +34,12 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     boolean existsBySourceKey(String sourceKey);
     List<Discount> findByStatusOrderByScrapedAtDesc(String status);
     long countByStatus(String status);
+
+    @Query("SELECT COUNT(d) FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE)")
+    long countActivePublished();
+
+    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND d.endDate IS NULL AND d.createdAt IS NOT NULL AND d.createdAt < :cutoff")
+    List<Discount> findStaleDatelessPublished(@Param("cutoff") LocalDateTime cutoff);
 
     // ⚡ 極速更新 ViewCount (直接喺 DB 層面 +1)
     @Modifying
