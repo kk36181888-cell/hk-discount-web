@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -467,6 +468,7 @@ public class PageController {
         model.addAttribute("discount", new Discount());
         model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
         model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
+        model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         return "admin";
     }
 
@@ -492,6 +494,9 @@ public class PageController {
             // 🛡️ 批准時都行一次描述清洗：唔經新增／編輯表單入庫嘅內容（例如 ingest）都唔可以原樣上線
             d.setDescription(sanitizeDescription(d.getDescription()));
             d.setStatus("PUBLISHED");
+            if (d.getEndDate() == null || d.getCreatedAt() == null) {
+                d.setCreatedAt(LocalDateTime.now());
+            }
             discountRepository.save(d);
         }
         return "redirect:/daybuy-hq/review";
@@ -511,6 +516,8 @@ public class PageController {
         }
         model.addAttribute("discount", existingDiscount); 
         model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
+        model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
+        model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         return "admin";
     }
 
@@ -582,6 +589,14 @@ public class PageController {
                 // 來源名稱/連結而家後台表單有得改，唔好再用舊值覆蓋；去重鍵同抓取時間冇表單欄位，繼續保留原值
                 discount.setSourceKey(existing.getSourceKey());
                 discount.setScrapedAt(existing.getScrapedAt());
+                boolean republishingDateless = "PENDING".equals(existing.getStatus())
+                        && "PUBLISHED".equals(discount.getStatus())
+                        && discount.getEndDate() == null;
+                if (republishingDateless || existing.getCreatedAt() == null) {
+                    discount.setCreatedAt(LocalDateTime.now());
+                } else {
+                    discount.setCreatedAt(existing.getCreatedAt());
+                }
             }
         }
         if (discount.getStatus() == null) {

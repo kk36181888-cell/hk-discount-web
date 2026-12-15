@@ -34,6 +34,12 @@ public class SeoController {
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 
+    // 💓 極輕量健康檢查端點（唔查 DB，專供 Render / 外部保溫 ping 使用）
+    @GetMapping(value = "/healthz", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String healthz() {
+        return "ok\n";
+    }
+
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
     public String robots() {
         return "User-agent: *\n"
