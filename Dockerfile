@@ -15,4 +15,4 @@ WORKDIR /app
 COPY --from=build /app/target/discount-web-0.0.1-SNAPSHOT.jar app.jar
 
 EXPOSE 8080
-CMD ["java", "-jar", "app.jar"]
+CMD ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=70.0", "-XX:TieredStopAtLevel=1", "-jar", "app.jar"]
