@@ -44,18 +44,6 @@
     </nav>
 
     <div class="container mb-5">
-        <!-- 🖼️ 一鍵轉圖結果提示（由 /daybuy-hq/rehost-all-images 轉返嚟先有參數） -->
-        <div th:if="${param.rehosted}" class="alert alert-success fw-bold" role="alert">
-            🖼️ 轉圖完成：轉咗 <span th:text="${param.rehosted[0]}">0</span> 張優惠、
-            <span th:text="${param.rehostedImages[0]}">0</span> 張圖入 Cloudinary（轉唔到嘅圖保留原網址）。
-        </div>
-        <form th:action="@{/daybuy-hq/rehost-all-images}" method="post" class="mb-3">
-            <button type="submit" class="btn btn-outline-success btn-sm fw-bold"
-                    onclick="return confirm('將所有優惠入面仲係外部網址嘅圖一次過轉入 Cloudinary？已經係 Cloudinary 嘅圖唔會重複轉。')">
-                🖼️ 一鍵將全部外部圖片轉入 Cloudinary
-            </button>
-            <span class="text-muted small ms-2">新入嘅草稿同批准時都會自動轉，呢個掣係補返之前已入嘅舊優惠（例如 103、108 號）。</span>
-        </form>
         <div class="row">
             <!-- 左邊：新增 / 編輯優惠表單 -->
             <div class="col-lg-5 mb-4">
@@ -108,7 +96,7 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold">📅 優惠結束日期 (End Date)</label>
                                 <input type="date" class="form-control" th:field="*{endDate}">
-                                <small class="text-muted">填咗先識計「剩 X 日」同過期自動隱藏；長期優惠可以留空。</small>
+                                <small class="text-muted">填咗先識計「剩 X 日」同過期自動隱藏；留空嘅公開優惠滿 45 日會自動退回待審。</small>
                             </div>
 
                             <!-- 🌟 關鍵 2：封面圖片（直接揀檔案 OR 貼網址二選一） -->
@@ -166,8 +154,11 @@
             <!-- 右邊：已發佈優惠列表 -->
             <div class="col-lg-7">
                 <div class="card shadow-sm border-0 rounded-4">
-                    <div class="card-header bg-dark text-white fw-bold fs-5 py-3 d-flex justify-content-between align-items-center">
-                        <span><i class="fa-solid fa-list me-2"></i>已上架優惠 (<span th:text="${#lists.size(discounts)}">0</span>)</span>
+                    <div class="card-header bg-dark text-white fw-bold fs-5 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span>
+                            <i class="fa-solid fa-list me-2"></i>前台公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
+                            <small class="text-white-50 fw-normal ms-1" th:text="'／全部 ' + ${#lists.size(discounts)}">／全部 0</small>
+                        </span>
                         <a href="/daybuy-hq/review" class="btn btn-warning btn-sm fw-bold">
                             <i class="fa-solid fa-robot me-1"></i>待審入貨
                             <span class="badge bg-danger" th:if="${pendingCount != null and pendingCount > 0}" th:text="${pendingCount}">0</span>
@@ -178,7 +169,8 @@
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th class="ps-3">封面</th>
+                                        <th class="ps-3" style="width: 68px;">ID</th>
+                                        <th>封面</th>
                                         <th>標題 / 分類 / 優惠期</th>
                                         <th>瀏覽量</th>
                                         <th class="text-end pe-3">管理操作</th>
@@ -186,7 +178,8 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="item : ${discounts}" th:classappend="${discount.id == item.id ? 'table-primary' : ''}">
-                                        <td class="ps-3" style="width: 80px;">
+                                        <td class="ps-3 fw-bold text-muted" th:text="'#' + ${item.id}">#0</td>
+                                        <td style="width: 72px;">
                                             <!-- 🖼️ 無封面後備 (2026-11-14)：影片帖等冇封面圖嘅優惠，唔顯示爛圖，
                                                  改用黃色文字格（商戶名），同前台詳情頁嘅無圖後備封面同一風格 -->
                                             <img th:if="${item.imageUrl != null and item.imageUrl != ''}" th:src="${item.imageUrl}" class="rounded shadow-sm bg-white" style="width: 60px; height: 60px; object-fit: cover;">
@@ -220,7 +213,7 @@
                                         </td>
                                     </tr>
                                     <tr th:if="${#lists.isEmpty(discounts)}">
-                                        <td colspan="4" class="text-center py-5 text-muted">
+                                        <td colspan="5" class="text-center py-5 text-muted">
                                             <i class="fa-solid fa-box-open fs-2 mb-3"></i>
                                             <p class="mb-0">暫時未有任何優惠，快啲喺左邊發佈第一個啦！</p>
                                         </td>
