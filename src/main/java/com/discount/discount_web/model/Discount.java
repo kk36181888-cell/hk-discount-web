@@ -1,5 +1,6 @@
 package com.discount.discount_web.model;
 
+import com.discount.discount_web.service.MerchantNames;
 import jakarta.persistence.*;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -136,7 +137,7 @@ public class Discount {
     // 🏪 商戶顯示名：後台 merchant 欄優先；舊資料冇填就由標題關鍵字推斷；再冇就用來源名
     @Transient
     public String getMerchantDisplay() {
-        if (merchant != null && !merchant.trim().isEmpty()) { return merchant.trim(); }
+        if (merchant != null && !merchant.trim().isEmpty()) { return MerchantNames.canonical(merchant.trim()); }
         if (title != null) {
             if (title.contains("惠康")) { return "惠康"; }
             if (title.contains("百佳")) { return "百佳"; }
@@ -146,7 +147,7 @@ public class Discount {
             if (title.contains("AEON")) { return "AEON"; }
             if (title.contains("Donki") || title.contains("驚安")) { return "Don Don Donki"; }
         }
-        if (sourceName != null && !sourceName.trim().isEmpty()) { return sourceName.trim(); }
+        if (sourceName != null && !sourceName.trim().isEmpty()) { return MerchantNames.canonical(sourceName.trim()); }
         return null;
     }
 
