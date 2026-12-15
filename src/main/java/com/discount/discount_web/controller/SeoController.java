@@ -2,13 +2,18 @@ package com.discount.discount_web.controller;
 
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.repository.DiscountRepository;
+import com.discount.discount_web.service.MerchantNames;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * 🔍 SEO 基礎建設 (2026-10-23 新增)
@@ -60,11 +65,20 @@ public class SeoController {
         addUrl(xml, base() + "/guides/pns-codes", today, "0.6");
         addUrl(xml, base() + "/guides/supermarket-tips", today, "0.6");
 
+        Set<String> activeMerchants = new LinkedHashSet<>();
         for (Discount d : discountRepository.findAllByOrderByIdDesc()) {
             // 待審草稿 (PENDING) 唔好入 sitemap
             if (!d.isExpired() && d.isPublished()) {
-                addUrl(xml, base() + "/discount/" + d.getId(), null, "0.8");
+                String lastmod = d.getScrapedAt() != null ? d.getScrapedAt().toLocalDate().toString() : null;
+                addUrl(xml, base() + "/discount/" + d.getId(), lastmod, "0.8");
+                String m = MerchantNames.canonical(d.getMerchantDisplay());
+                if (m != null && !m.isBlank()) {
+                    activeMerchants.add(m);
+                }
             }
+        }
+        for (String merchant : activeMerchants) {
+            addUrl(xml, base() + "/merchant/" + UriUtils.encodePathSegment(merchant, StandardCharsets.UTF_8), today, "0.7");
         }
 
         xml.append("</urlset>\n");

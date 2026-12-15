@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="JetsoBanana 商戶專頁 - 按商戶睇晒全部著數優惠。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
     <meta property="og:title" content="JetsoBanana - 商戶專頁">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍌</text></svg>">
     <title>商戶專頁 - JetsoBanana</title>
@@ -16,6 +17,18 @@
         .sub-nav { background-color: #FFDE00; border-bottom: 2px solid #000; margin-bottom: 40px; }
         .sub-nav a { color: #000; text-decoration: none; padding: 12px 25px; display: inline-block; font-weight: bold; transition: background-color 0.2s; }
         .sub-nav a:hover, .sub-nav a.active { background-color: #000; color: #FFDE00; }
+        @media (max-width: 767.98px) {
+            .top-header { padding: 10px 0; }
+            .brand-logo { font-size: 1.5rem; }
+            .sub-nav { margin-bottom: 20px; }
+            .sub-nav .container {
+                display: flex; flex-wrap: nowrap; overflow-x: auto;
+                -webkit-overflow-scrolling: touch; scrollbar-width: none;
+                text-align: left; padding-left: 8px; padding-right: 8px;
+            }
+            .sub-nav .container::-webkit-scrollbar { display: none; }
+            .sub-nav a { padding: 9px 12px; font-size: 0.9rem; white-space: nowrap; flex-shrink: 0; }
+        }
         .merchant-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
         .merchant-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
     </style>
@@ -46,9 +59,9 @@
     </nav>
 
     <main class="container mb-5 flex-grow-1">
-        <h4 class="fw-bold mb-4" style="border-left: 5px solid #FFDE00; padding-left: 12px; color: #000;">
+        <h1 class="h4 fw-bold mb-4" style="border-left: 5px solid #FFDE00; padding-left: 12px; color: #000;">
             <i class="fa-solid fa-store me-2"></i> 商戶專頁
-        </h4>
+        </h1>
         <p class="text-muted mb-4">撳入商戶名，就可以睇晒嗰個商戶嘅全部著數優惠。</p>
 
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">

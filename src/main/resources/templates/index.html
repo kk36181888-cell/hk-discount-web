@@ -7,23 +7,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
-    <!-- 🚀 SEO 升級：網站描述 (Google 搜尋結果下面嗰行字) -->
-    <meta name="description" content="JetsoBanana - 為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。">
+    <!-- 🚀 SEO 升級：各頁獨立標題、描述、canonical 及社交分享預覽 -->
+    <meta name="description" th:content="${pageDescription != null ? pageDescription : 'JetsoBanana - 為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
 
-    <!-- 📣 社交分享預覽 (2026-10-23 補上：之前首頁完全冇 OG，分享去 FB/WhatsApp 冇圖冇題) -->
-    <meta property="og:title" content="JetsoBanana - 全港著數導航">
-    <meta property="og:description" content="為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。">
+    <!-- 📣 社交分享預覽 -->
+    <meta property="og:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
+    <meta property="og:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
     <meta property="og:type" content="website">
-    <meta property="og:image" th:if="${discountPage != null and !discountPage.content.isEmpty()}" th:content="${discountPage.content[0].imageUrl}">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <meta property="og:image" th:if="${discountPage != null and !discountPage.content.isEmpty() and discountPage.content[0].imageUrl != null and !#strings.isEmpty(discountPage.content[0].imageUrl)}" th:content="${discountPage.content[0].imageUrl}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="JetsoBanana - 全港著數導航">
-    <meta name="twitter:description" content="為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。">
+    <meta name="twitter:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
+    <meta name="twitter:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
 
     <!-- 🏷️ 專業升級：加入 Favicon 分頁小圖示 (直接用 SVG 唔使上載圖片) -->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏷️</text></svg>">
     
-    <title th:if="${merchantName != null}" th:text="${merchantName} + ' 全部優惠 - JetsoBanana'">商戶優惠 - JetsoBanana</title>
-    <title th:unless="${merchantName != null}">JetsoBanana - 全港著數導航</title>
+    <title th:text="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">JetsoBanana - 全港著數導航</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -33,6 +34,19 @@
         .sub-nav { background-color: #FFDE00; border-bottom: 2px solid #000; margin-bottom: 40px; }
         .sub-nav a { color: #000; text-decoration: none; padding: 12px 25px; display: inline-block; font-weight: bold; transition: background-color 0.2s; }
         .sub-nav a:hover, .sub-nav a.active { background-color: #000; color: #FFDE00; }
+        /* 📱 手機版收窄頂部：導覽列改單行橫向滑動，唔再疊成四行霸住首屏 */
+        @media (max-width: 767.98px) {
+            .top-header { padding: 10px 0; }
+            .brand-logo { font-size: 1.5rem; }
+            .sub-nav { margin-bottom: 20px; }
+            .sub-nav .container {
+                display: flex; flex-wrap: nowrap; overflow-x: auto;
+                -webkit-overflow-scrolling: touch; scrollbar-width: none;
+                text-align: left; padding-left: 8px; padding-right: 8px;
+            }
+            .sub-nav .container::-webkit-scrollbar { display: none; }
+            .sub-nav a { padding: 9px 12px; font-size: 0.9rem; white-space: nowrap; flex-shrink: 0; }
+        }
 
 
         .wellcome-banner-card {
@@ -96,11 +110,11 @@
         
 
 
-        <h4 class="fw-bold mb-4" style="border-left: 5px solid #FFDE00; padding-left: 12px; color: #000;">
+        <h1 class="h4 fw-bold mb-4" style="border-left: 5px solid #FFDE00; padding-left: 12px; color: #000;">
             <span th:if="${merchantName != null}"><i class="fa-solid fa-store me-2"></i> <span th:text="${merchantName}"></span> 全部優惠</span>
             <span th:if="${merchantName == null and searchKeyword != null}"><i class="fa-solid fa-magnifying-glass me-2"></i>搜尋結果: "<span th:text="${searchKeyword}"></span>"</span>
-            <span th:if="${merchantName == null and searchKeyword == null}"><i class="fa-solid fa-fire me-2"></i>最新著數優惠</span>
-        </h4>
+            <span th:if="${merchantName == null and searchKeyword == null}"><i th:class="${pageHeadingIcon != null ? pageHeadingIcon + ' me-2' : 'fa-solid fa-fire me-2'}"></i><span th:text="${pageHeading != null ? pageHeading : '最新著數優惠'}">最新著數優惠</span></span>
+        </h1>
 
         <!-- 🔥 排序切換：最新 / 最熱門 (瀏覽量) -->
         <div class="mb-4 d-flex gap-2">
@@ -117,7 +131,7 @@
         <div th:if="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}">
             <section th:each="group : ${merchantGroups}" th:id="${group.slug}" class="merchant-section mb-5">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3" style="border-left: 5px solid #FFDE00; padding-left: 12px;">
-                    <h5 class="fw-bold mb-0"><i class="fa-solid fa-store me-2"></i><span th:text="${group.merchant}"></span> <span class="badge bg-dark ms-1" th:text="${group.totalCount} + ' 個優惠'"></span></h5>
+                    <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-store me-2"></i><span th:text="${group.merchant}"></span> <span class="badge bg-dark ms-1" th:text="${group.totalCount} + ' 個優惠'"></span></h2>
                     <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="btn btn-outline-dark btn-sm fw-bold">睇晒全部 <i class="fa-solid fa-arrow-right ms-1"></i></a>
                 </div>
                 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">

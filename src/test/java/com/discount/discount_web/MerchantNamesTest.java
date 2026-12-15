@@ -14,6 +14,10 @@ class MerchantNamesTest {
     void canonicalMapsKnownVariants() {
         assertEquals("JHC 真好城", MerchantNames.canonical("JHC"));
         assertEquals("百佳", MerchantNames.canonical("百佳 PARKnSHOP"));
+        assertEquals("百佳", MerchantNames.canonical("百佳 ParknShop"));
+        assertEquals("宜家", MerchantNames.canonical("IKEA 宜家家居"));
+        assertEquals("宜家", MerchantNames.canonical("宜家家居"));
+        assertEquals("宜家", MerchantNames.canonical("IKEA"));
         assertEquals("屈臣氏", MerchantNames.canonical("屈臣氏 Watsons"));
         assertEquals("實惠", MerchantNames.canonical("實惠 Pricerite"));
         assertEquals("必勝客", MerchantNames.canonical("必勝客 Pizza Hut"));

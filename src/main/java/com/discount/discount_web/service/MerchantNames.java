@@ -20,6 +20,10 @@ public final class MerchantNames {
     static {
         VARIANT_TO_CANONICAL.put("JHC", "JHC 真好城");
         VARIANT_TO_CANONICAL.put("百佳 PARKnSHOP", "百佳");
+        VARIANT_TO_CANONICAL.put("百佳 ParknShop", "百佳");
+        VARIANT_TO_CANONICAL.put("IKEA 宜家家居", "宜家");
+        VARIANT_TO_CANONICAL.put("宜家家居", "宜家");
+        VARIANT_TO_CANONICAL.put("IKEA", "宜家");
         VARIANT_TO_CANONICAL.put("屈臣氏 Watsons", "屈臣氏");
         VARIANT_TO_CANONICAL.put("實惠 Pricerite", "實惠");
         VARIANT_TO_CANONICAL.put("必勝客 Pizza Hut", "必勝客");
