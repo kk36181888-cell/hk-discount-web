@@ -75,6 +75,16 @@ public class Discount {
     // 抓取時間 (人手入嘅為 null)
     private LocalDateTime scrapedAt;
 
+    // 📅 建立／上次重新上架時間（用於「無結束日期滿 45 日自動退回待審」規則）
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void ensureCreatedAt() {
+        if (this.createdAt == null) {
+            this.createdAt = this.scrapedAt != null ? this.scrapedAt : LocalDateTime.now();
+        }
+    }
+
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -156,6 +166,9 @@ public class Discount {
 
     public LocalDateTime getScrapedAt() { return scrapedAt; }
     public void setScrapedAt(LocalDateTime scrapedAt) { this.scrapedAt = scrapedAt; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     // 係咪公開中 (status 未填當公開，雙重保險配合 DB default)
     @Transient
