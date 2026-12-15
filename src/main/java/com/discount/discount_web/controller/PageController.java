@@ -28,7 +28,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -62,6 +64,27 @@ public class PageController {
 
     @Value("${daybuy.admin.password}")
     private String rawAdminPassword;
+
+    @Value("${daybuy.site.base-url:https://jetsobanana.com}")
+    private String siteBaseUrl;
+
+    private String siteBase() {
+        return siteBaseUrl.endsWith("/") ? siteBaseUrl.substring(0, siteBaseUrl.length() - 1) : siteBaseUrl;
+    }
+
+    private static String buildMetaDescription(Discount discount) {
+        String title = discount.getTitle() == null ? "" : discount.getTitle().trim();
+        String plain = discount.getDescription() == null ? "" : Jsoup.parse(discount.getDescription()).text().replaceAll("\\s+", " ").trim();
+        if (plain.isEmpty()) {
+            return "JetsoBanana 最新著數情報：" + title + "。";
+        }
+        String summary = plain.length() > 140 ? plain.substring(0, 140) + "…" : plain;
+        if (!title.isEmpty() && !summary.startsWith(title)) {
+            String combined = title + "｜" + summary;
+            return combined.length() > 160 ? combined.substring(0, 160) + "…" : combined;
+        }
+        return summary;
+    }
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private String encodedAdminPassword;
@@ -150,6 +173,11 @@ public class PageController {
         model.addAttribute("currentUrl", "/");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "JetsoBanana - 全港著數導航");
+        model.addAttribute("pageDescription", "JetsoBanana - 為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。");
+        model.addAttribute("pageHeading", "最新著數優惠");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-fire");
+        model.addAttribute("canonicalUrl", siteBase() + "/");
         return "index";
     }
 
@@ -162,6 +190,8 @@ public class PageController {
         model.addAttribute("currentUrl", "/search");
         model.addAttribute("searchKeyword", keyword);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "搜尋「" + keyword + "」優惠結果 - JetsoBanana");
+        model.addAttribute("pageDescription", "JetsoBanana 搜尋「" + keyword + "」相關香港最新著數優惠結果。");
         return "index";
     }
 
@@ -173,6 +203,11 @@ public class PageController {
         model.addAttribute("currentUrl", "/supermarket");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "超市著數優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "搜羅全港最新超市及便利店優惠，包括惠康、百佳、優品360、Circle K 等最新減價情報。");
+        model.addAttribute("pageHeading", "超市著數");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-cart-shopping");
+        model.addAttribute("canonicalUrl", siteBase() + "/supermarket");
         return "index";
     }
     
@@ -184,6 +219,11 @@ public class PageController {
         model.addAttribute("currentUrl", "/dining");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "飲食優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "搜羅全港最新快餐及餐飲優惠，包括麥當勞、KFC、大家樂、大快活、必勝客等最新著數。");
+        model.addAttribute("pageHeading", "飲食優惠");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-utensils");
+        model.addAttribute("canonicalUrl", siteBase() + "/dining");
         return "index";
     }
     
@@ -195,6 +235,11 @@ public class PageController {
         model.addAttribute("currentUrl", "/warehouse");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "開倉減價及家品優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "搜羅全港最新家品及開倉大減價情報，包括宜家 IKEA、實惠、JHC 真好城等最新優惠。");
+        model.addAttribute("pageHeading", "開倉減價");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-box-open");
+        model.addAttribute("canonicalUrl", siteBase() + "/warehouse");
         return "index";
     }
     
@@ -206,6 +251,11 @@ public class PageController {
         model.addAttribute("currentUrl", "/others");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "其他著數優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "搜羅全港電器、運動、藥妝及其他生活著數情報，包括豐澤、屈臣氏、迪卡儂等最新優惠。");
+        model.addAttribute("pageHeading", "其他著數");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-gift");
+        model.addAttribute("canonicalUrl", siteBase() + "/others");
         return "index";
     }
 
@@ -299,6 +349,7 @@ public class PageController {
         merchantList.sort((a, b) -> b.getValue().compareTo(a.getValue()));
         model.addAttribute("merchantList", merchantList);
         model.addAttribute("currentUrl", "/merchants");
+        model.addAttribute("canonicalUrl", siteBase() + "/merchants");
         return "merchants";
     }
 
@@ -316,6 +367,9 @@ public class PageController {
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
         model.addAttribute("merchantName", canonicalName);
+        model.addAttribute("pageTitle", canonicalName + " 全部優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "一次睇晒 " + canonicalName + " 最新香港著數優惠情報，每日更新。");
+        model.addAttribute("canonicalUrl", siteBase() + "/merchant/" + UriUtils.encodePathSegment(canonicalName, StandardCharsets.UTF_8));
         return "index";
     }
 
@@ -346,6 +400,8 @@ public class PageController {
         model.addAttribute("discount", discount);
         model.addAttribute("extraImages", extraImages);
         model.addAttribute("relatedDiscounts", relatedDiscounts);
+        model.addAttribute("metaDescription", buildMetaDescription(discount));
+        model.addAttribute("canonicalUrl", siteBase() + "/discount/" + discount.getId());
         return "detail"; 
     }
 
