@@ -31,6 +31,19 @@ public class DbColumnFixer implements ApplicationRunner {
         widenVarchar("image_url", 1000);
         widenVarchar("source_url", 1000);
         widenToText("additional_images");
+        backfillCreatedAt();
+    }
+
+    private void backfillCreatedAt() {
+        try {
+            int updated = jdbcTemplate.update(
+                    "UPDATE discounts SET created_at = COALESCE(scraped_at, CURRENT_TIMESTAMP) WHERE created_at IS NULL");
+            if (updated > 0) {
+                System.out.println("🔧 discounts.created_at 已自動回填 " + updated + " 筆舊紀錄");
+            }
+        } catch (Exception e) {
+            System.out.println("⚠️ discounts.created_at 回填失敗: " + e.getMessage());
+        }
     }
 
     private void widenVarchar(String column, int targetLength) {
