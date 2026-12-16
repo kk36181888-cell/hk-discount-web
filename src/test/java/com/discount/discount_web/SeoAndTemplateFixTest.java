@@ -49,9 +49,9 @@ class SeoAndTemplateFixTest {
     void homepageHasH1CanonicalAndNoButtonInsideAnchor() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("<h1 class=\"h4 fw-bold mb-4\"")))
+                .andExpect(content().string(containsString("<h1 class=\"jb-page-title\">")))
                 .andExpect(content().string(containsString("rel=\"canonical\" href=\"https://jetsobanana.com/\"")))
-                .andExpect(content().string(not(containsString("<button class=\"btn btn-dark w-100 fw-bold mt-auto\""))));
+                .andExpect(content().string(not(containsString("查看圖文詳情"))));
     }
 
     @Test
@@ -81,4 +81,4 @@ class SeoAndTemplateFixTest {
                 .andExpect(content().string(containsString("/discount/" + dealId)))
                 .andExpect(content().string(containsString("/merchant/%E7%99%BE%E4%BD%B3")));
     }
-}
+    }
