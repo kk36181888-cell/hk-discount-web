@@ -236,9 +236,9 @@ public class PageController {
         model.addAttribute("currentUrl", "/warehouse");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
-        model.addAttribute("pageTitle", "開倉減價及家品優惠 - JetsoBanana");
+        model.addAttribute("pageTitle", "家品開倉及減價優惠 - JetsoBanana");
         model.addAttribute("pageDescription", "搜羅全港最新家品及開倉大減價情報，包括宜家 IKEA、實惠、JHC 真好城等最新優惠。");
-        model.addAttribute("pageHeading", "開倉減價");
+        model.addAttribute("pageHeading", "家品開倉");
         model.addAttribute("pageHeadingIcon", "fa-solid fa-box-open");
         model.addAttribute("canonicalUrl", siteBase() + "/warehouse");
         return "index";

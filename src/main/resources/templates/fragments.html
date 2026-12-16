@@ -1,25 +1,123 @@
+<!-- 共用 fragments：頁首、主導航、頁尾、優惠卡片（全站統一設計系統） -->
+<th:block th:fragment="siteHeader(searchKeyword)" xmlns:th="http://www.thymeleaf.org">
+    <header class="jb-header">
+        <div class="container jb-header-inner d-flex flex-wrap align-items-center justify-content-between">
+            <a href="/" class="jb-brand">
+                <span class="jb-brand-mark" aria-hidden="true"></span>
+                <span>JetsoBanana</span>
+                <span class="jb-brand-tag">香港著數</span>
+            </a>
+            <form class="jb-search" action="/search" method="get">
+                <input type="search" name="keyword" th:value="${searchKeyword}" placeholder="搜尋商戶或貨品（例：百佳）" required>
+                <button type="submit" aria-label="搜尋"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </form>
+        </div>
+    </header>
+</th:block>
+
+<th:block th:fragment="siteNav(activePath)" xmlns:th="http://www.thymeleaf.org">
+    <nav class="jb-nav" aria-label="主導航">
+        <div class="container jb-nav-wrap">
+            <div class="jb-nav-inner" data-scroll-strip>
+                <a href="/" th:classappend="${activePath == '/'} ? 'active' : ''">首頁</a>
+                <a href="/supermarket" th:classappend="${activePath == '/supermarket'} ? 'active' : ''">超市</a>
+                <a href="/dining" th:classappend="${activePath == '/dining'} ? 'active' : ''">飲食</a>
+                <a href="/warehouse" th:classappend="${activePath == '/warehouse'} ? 'active' : ''">家品開倉</a>
+                <a href="/others" th:classappend="${activePath == '/others'} ? 'active' : ''">其他著數</a>
+                <a href="/merchants" th:classappend="${activePath == '/merchants'} ? 'active' : ''">全部商戶</a>
+                <a href="/guides" th:classappend="${activePath == '/guides'} ? 'active' : ''">攻略</a>
+                <a href="/faq" th:classappend="${activePath == '/faq'} ? 'active' : ''">常見問題</a>
+            </div>
+        </div>
+    </nav>
+</th:block>
+
+<th:block th:fragment="siteFooter" xmlns:th="http://www.thymeleaf.org">
+    <button type="button" id="jbBackToTop" class="jb-back-to-top" aria-label="返回頂部" title="返回頂部">
+        <i class="fa-solid fa-arrow-up"></i>
+    </button>
+
+    <footer class="jb-footer text-center">
+        <div class="container">
+            <p class="mb-2 fw-bold text-white">JetsoBanana</p>
+            <p class="mb-2 jb-footer-links">
+                <a href="/merchants">全部商戶</a>
+                <a href="/guides">攻略</a>
+                <a href="/faq">常見問題</a>
+                <a href="/about">關於我們</a>
+                <a href="/privacy">私隱政策</a>
+                <a href="/contact">聯絡我們</a>
+            </p>
+            <p class="mb-2 text-secondary">© 2026 JetsoBanana</p>
+            <small class="text-secondary d-block mx-auto" style="max-width: 680px; font-size: 0.78rem;">
+                本網站僅整理各商戶公開優惠資訊，所有詳情及條款以官方公佈為準。
+            </small>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            function syncScrollFade(el) {
+                var wrap = el.parentElement;
+                if (!wrap) return;
+                var maxScroll = el.scrollWidth - el.clientWidth;
+                if (maxScroll <= 4) {
+                    wrap.classList.remove('has-scroll-left', 'has-scroll-right');
+                    return;
+                }
+                wrap.classList.toggle('has-scroll-left', el.scrollLeft > 4);
+                wrap.classList.toggle('has-scroll-right', el.scrollLeft < maxScroll - 4);
+            }
+
+            var strips = document.querySelectorAll('[data-scroll-strip]');
+            strips.forEach(function (strip) {
+                var activeLink = strip.querySelector('a.active');
+                if (activeLink && strip.scrollWidth > strip.clientWidth) {
+                    var targetLeft = activeLink.offsetLeft - (strip.clientWidth / 2) + (activeLink.offsetWidth / 2);
+                    strip.scrollLeft = Math.max(0, targetLeft);
+                }
+                syncScrollFade(strip);
+                strip.addEventListener('scroll', function () { syncScrollFade(strip); }, { passive: true });
+            });
+            window.addEventListener('resize', function () {
+                strips.forEach(syncScrollFade);
+            }, { passive: true });
+
+            var backTopBtn = document.getElementById('jbBackToTop');
+            if (backTopBtn) {
+                window.addEventListener('scroll', function () {
+                    backTopBtn.classList.toggle('visible', window.scrollY > 420);
+                }, { passive: true });
+                backTopBtn.addEventListener('click', function () {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+            }
+        })();
+    </script>
+</th:block>
+
 <!-- 共用 fragment：優惠卡片（首頁分組版同分類／搜尋／商戶頁扁平版共用） -->
 <th:block th:fragment="dealCard(discount)" xmlns:th="http://www.thymeleaf.org">
     <article class="col">
         <a th:href="@{/discount/{id}(id=${discount.id})}" target="_blank" class="jb-card-link">
             <div class="jb-deal-card">
                 <div class="jb-card-media" th:if="${discount.imageUrl != null and discount.imageUrl != ''}">
-                    <img th:src="${discount.imageUrl}" th:alt="${discount.title} + ' 優惠宣傳圖'" loading="lazy">
+                    <img th:src="${discount.imageUrl}" th:alt="${discount.title} + ' 優惠宣傳圖'" loading="lazy" decoding="async">
                 </div>
                 <div class="jb-card-text-cover" th:unless="${discount.imageUrl != null and discount.imageUrl != ''}">
                     <div class="cover-merchant" th:text="${discount.merchantDisplay}">商戶</div>
                     <div class="cover-title" th:text="${discount.title}">優惠標題</div>
                 </div>
                 <div class="jb-card-body">
-                    <div class="jb-card-meta" th:if="${discount.merchantDisplay != null or discount.endDate != null}">
+                    <h3 class="jb-card-title" th:text="${discount.title}">優惠標題</h3>
+                    <div class="jb-card-meta" th:if="${(grouped != true and discount.merchantDisplay != null) or discount.endDate != null}">
                         <span class="jb-merchant-label" th:if="${grouped != true and discount.merchantDisplay != null}" th:text="${discount.merchantDisplay}">商戶</span>
-                        <span th:if="${discount.endDate != null}">
+                        <span class="jb-meta-date" th:if="${discount.endDate != null}">
                             <span class="jb-pill jb-pill-urgent" th:if="${discount.daysRemaining == 0}">最後今日</span>
                             <span class="jb-pill jb-pill-urgent" th:if="${discount.daysRemaining != null and discount.daysRemaining > 0 and discount.daysRemaining <= 3}" th:text="'剩 ' + ${discount.daysRemaining} + ' 日'"></span>
                             <span class="jb-pill jb-pill-date" th:if="${discount.daysRemaining != null and discount.daysRemaining > 3}" th:text="'至 ' + ${#temporals.format(discount.endDate, 'M/d')}"></span>
                         </span>
                     </div>
-                    <h3 class="jb-card-title" th:text="${discount.title}">優惠標題</h3>
                 </div>
             </div>
         </a>
