@@ -6,12 +6,11 @@
      crossorigin="anonymous"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${discount.title} + ' - JetsoBanana 著數詳情'"></title>
-    
-    <!-- 🏷️ 加入 Favicon 分頁小圖示 -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏷</text></svg>">
-    
-    <!-- 🚀 SEO 及社交媒體預覽圖設定 -->
+    <title th:text="${discount.title} + ' - JetsoBanana'"></title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+
+    <!-- SEO 及社交媒體預覽設定 -->
     <link rel="canonical" th:href="${canonicalUrl != null ? canonicalUrl : 'https://jetsobanana.com/discount/' + discount.id}" />
     <meta name="description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}">
     <meta property="og:title" th:content="${discount.title} + ' - JetsoBanana'" />
@@ -24,224 +23,207 @@
     <meta name="twitter:description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}" />
     <meta name="twitter:image" th:if="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl)}" th:content="${discount.imageUrl}" />
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <style>
-        .top-header { background-color: #FFDE00; padding: 15px 0; border-bottom: 1px solid #e0c200; }
-        .brand-logo { font-size: 2rem; font-weight: bold; color: #000; text-decoration: none; }
-        .sub-nav { background-color: #FFDE00; border-bottom: 2px solid #000; margin-bottom: 40px; }
-        .sub-nav a { color: #000; text-decoration: none; padding: 12px 25px; display: inline-block; font-weight: bold; transition: background-color 0.2s; }
-        .sub-nav a:hover, .sub-nav a.active { background-color: #000; color: #FFDE00; }
-        @media (max-width: 767.98px) {
-            .top-header { padding: 10px 0; }
-            .brand-logo { font-size: 1.5rem; }
-            .sub-nav { margin-bottom: 20px; }
-            .sub-nav .container {
-                display: flex; flex-wrap: nowrap; overflow-x: auto;
-                -webkit-overflow-scrolling: touch; scrollbar-width: none;
-                text-align: left; padding-left: 8px; padding-right: 8px;
-            }
-            .sub-nav .container::-webkit-scrollbar { display: none; }
-            .sub-nav a { padding: 9px 12px; font-size: 0.9rem; white-space: nowrap; flex-shrink: 0; }
-        }
-        .rich-content img {
-            max-width: 100%; height: auto; border-radius: 8px; margin-top: 15px; margin-bottom: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        }
-        /* 🌟 重新加入滑鼠互動感，提示用家可以撳落去 */
-        .clickable-img {
-
-            cursor: zoom-in;
-            transition: opacity 0.3s;
-        }
-        .clickable-img:hover {
-            opacity: 0.8;
-        }
-
-        /* 無圖後備封面（2026-10-29）：放喺頂層規則（之前誤放入 .clickable-img 規則內，瀏覽器會棄用，詳情頁文字格出唔到黃底） */
-        .detail-text-cover { background-color: #FFDE00; border-radius: 0.375rem; padding: 32px 24px; text-align: center; }
-        .detail-text-cover .cover-merchant { font-size: 1.1rem; font-weight: bold; margin-bottom: 12px; }
-        .detail-text-cover .cover-title { font-size: 1.25rem; font-weight: bold; line-height: 1.4; }
-
-        /* 新版面（2026-11-26）：優惠期改用乾淨日期列，唔再用黃色警告框 */
-        .deal-date-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.15rem; font-weight: bold; padding: 14px 18px; background: #fff; border: 1px solid #dee2e6; border-left: 4px solid #FFDE00; border-radius: 8px; }
-        .deal-date-row .fa-clock { color: #000; }
-        .deal-date-row .days-badge { margin-left: auto; }
-    </style>
+    <link rel="stylesheet" href="/site.css">
 </head>
-<body class="bg-light d-flex flex-column min-vh-100">
-    
-    <header class="top-header">
-        <div class="container d-flex flex-wrap align-items-center justify-content-between">
-            <a href="/" class="brand-logo mb-2 mb-md-0">JetsoBanana</a>
-            <form class="d-flex" action="/search" method="get">
-                <input class="form-control me-2" type="search" name="keyword" th:value="${searchKeyword}" placeholder="搵優惠 (例: 百佳)..." required>
-                <button class="btn btn-dark fw-bold" type="submit" style="white-space: nowrap;"><i class="fa-solid fa-magnifying-glass"></i></button>
+<body class="d-flex flex-column min-vh-100">
+
+    <header class="jb-header">
+        <div class="container jb-header-inner d-flex flex-wrap align-items-center justify-content-between">
+            <a href="/" class="jb-brand">
+                <span class="jb-brand-mark" aria-hidden="true"></span>
+                <span>JetsoBanana</span>
+                <span class="jb-brand-tag">香港著數</span>
+            </a>
+            <form class="jb-search" action="/search" method="get">
+                <input type="search" name="keyword" th:value="${searchKeyword}" placeholder="搜尋商戶或貨品（例：百佳）" required>
+                <button type="submit" aria-label="搜尋"><i class="fa-solid fa-magnifying-glass"></i></button>
             </form>
         </div>
     </header>
 
-    <nav class="sub-nav text-center" aria-label="主導航">
-        <div class="container">
-            <a href="/"><i class="fa-solid fa-house me-2"></i>首頁</a>
-            <a href="/supermarket"><i class="fa-solid fa-cart-shopping me-2"></i>超市著數</a>
-            <a href="/dining"><i class="fa-solid fa-utensils me-2"></i>飲食優惠</a>
-            <a href="/warehouse"><i class="fa-solid fa-box-open me-2"></i>開倉減價</a>
-            <a href="/others"><i class="fa-solid fa-gift me-2"></i>其他著數</a>
-            <a href="/merchants"><i class="fa-solid fa-store me-2"></i>商戶專頁</a>
-            <a href="/faq"><i class="fa-solid fa-circle-question me-2"></i>常見問題</a>
-            <a href="/guides"><i class="fa-solid fa-book-open me-2"></i>著數攻略</a>
+    <nav class="jb-nav" aria-label="主導航">
+        <div class="container jb-nav-inner">
+            <a href="/">首頁</a>
+            <a href="/supermarket" th:classappend="${discount.category == 'supermarket'} ? 'active' : ''">超市</a>
+            <a href="/dining" th:classappend="${discount.category == 'dining'} ? 'active' : ''">餐飲</a>
+            <a href="/warehouse" th:classappend="${discount.category == 'warehouse'} ? 'active' : ''">家品開倉</a>
+            <a href="/others" th:classappend="${discount.category == 'others'} ? 'active' : ''">其他著數</a>
+            <a href="/merchants">全部商戶</a>
+            <a href="/guides">攻略</a>
+            <a href="/faq">常見問題</a>
         </div>
     </nav>
 
     <main class="container mb-5 flex-grow-1">
-        <div class="row justify-content-center">
-            <div class="col-md-8">
-                <article class="card shadow-lg border-0 rounded-4">
-                    
-                    <div class="card-body p-4 p-md-5">
-                        
-                        <!-- 1. 分類標籤擺最頂 -->
-                        <div class="mb-3">
-                            <span class="badge bg-danger fs-6" th:if="${discount.category == 'supermarket'}">超市著數</span>
-                            <span class="badge bg-warning text-dark fs-6" th:if="${discount.category == 'dining'}">飲食優惠</span>
-                            <span class="badge bg-danger fs-6" th:if="${discount.category == 'warehouse'}">開倉大減價</span>
-                            <span class="badge bg-secondary fs-6" th:if="${discount.category == 'others'}">其他著數</span>
-                        </div>
-                        
-                        <!-- 🏪 商戶 -->
-                        <div class="mb-3">
-                            <span class="badge bg-dark fs-6" th:if="${discount.merchantDisplay != null}"><i class="fa-solid fa-store me-1"></i> <a th:href="@{/merchant/{name}(name=${discount.merchantDisplay})}" th:text="${discount.merchantDisplay}" class="text-white text-decoration-none">商戶</a></span>
-                        </div>
+        <div class="jb-article-wrap">
+            <!-- 簡潔麵包屑，取代兩行紅黑藥丸 badge -->
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <th:block th:if="${discount.category != null}">
+                    <span class="sep">/</span>
+                    <a th:if="${discount.category == 'supermarket'}" href="/supermarket">超市</a>
+                    <a th:if="${discount.category == 'dining'}" href="/dining">餐飲</a>
+                    <a th:if="${discount.category == 'warehouse'}" href="/warehouse">家品開倉</a>
+                    <a th:if="${discount.category == 'others'}" href="/others">其他著數</a>
+                </th:block>
+                <th:block th:if="${discount.merchantDisplay != null}">
+                    <span class="sep">/</span>
+                    <a th:href="@{/merchant/{name}(name=${discount.merchantDisplay})}" th:text="${discount.merchantDisplay}">商戶</a>
+                </th:block>
+            </div>
 
-                        <!-- 2. 標題緊接其後 -->
-                        <h1 class="fw-bold mb-4" th:text="${discount.title}">優惠標題</h1>
-                        
-                        <!-- 3. 優惠期提示 -->
-                        <!-- ⚠️ 已完結橫額：過期優惠喺前台列表會自動隱藏，但舊連結撳入嚟要講清楚 -->
-                        <div class="alert alert-danger fw-bold fs-5 mb-3" th:if="${discount.expired}">
-                            <i class="fa-solid fa-circle-exclamation me-2"></i>呢個優惠已經完結咗啦，去首頁睇下其他最新著數啦！
+            <article class="jb-article">
+                <h1 class="jb-article-title" th:text="${discount.title}">優惠標題</h1>
+
+                <div class="jb-expired-banner" th:if="${discount.expired}">
+                    此優惠已過期，歡迎返回首頁睇最新著數。
+                </div>
+
+                <!-- 乾淨日期與人氣資訊列：3 日內先轉柔和紅提示 -->
+                <div class="jb-date-line">
+                    <span th:if="${discount.promoPeriod != null and !discount.promoPeriod.trim().isEmpty()}">
+                        推廣期：<span th:text="${discount.promoPeriod}"></span>
+                    </span>
+                    <span class="jb-pill jb-pill-urgent" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining == 0}">最後今日</span>
+                    <span class="jb-pill jb-pill-urgent" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining != null and discount.daysRemaining > 0 and discount.daysRemaining <= 3}" th:text="'剩 ' + ${discount.daysRemaining} + ' 日'"></span>
+                    <span class="jb-pill jb-pill-date" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining != null and discount.daysRemaining > 3}" th:text="'剩 ' + ${discount.daysRemaining} + ' 日'"></span>
+                    <span class="ms-auto text-muted" style="font-size: 0.82rem;" th:if="${discount.viewCount > 0}" th:text="'瀏覽 ' + ${discount.viewCount} + ' 次'"></span>
+                </div>
+
+                <!-- 圖片區：4 張或以上用格仔排，3 張或以下直排 -->
+                <th:block th:if="${#lists.size(extraImages) >= 3}">
+                    <div class="row g-2 mb-4">
+                        <div class="col-6 col-md-4" th:if="${discount.imageUrl != null and discount.imageUrl != ''}">
+                            <img th:src="${discount.imageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
                         </div>
-                        <!-- 3. 優惠期：乾淨日期列（有優惠期先顯示） -->
-                        <div class="deal-date-row mb-4" th:if="${discount.promoPeriod != null and !discount.promoPeriod.trim().isEmpty()}">
-                            <i class="fa-regular fa-clock"></i>
-                            <span th:text="${discount.promoPeriod}"></span>
-                            <span class="badge bg-danger days-badge" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining == 0}"><i class="fa-solid fa-fire me-1"></i>最後今日</span>
-                            <span class="badge bg-danger days-badge" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining != null and discount.daysRemaining > 0}"><i class="fa-regular fa-clock me-1"></i><span th:text="'剩返 ' + ${discount.daysRemaining} + ' 日'"></span></span>
+                        <div class="col-6 col-md-4 detail-text-cover" th:unless="${discount.imageUrl != null and discount.imageUrl != ''}">
+                            <div class="cover-merchant" th:text="${discount.merchantDisplay}">商戶</div>
+                            <div class="cover-title" th:text="${discount.title}">優惠標題</div>
                         </div>
-
-                        <!-- 4. 圖片展示：4 張或以上（封面＋額外）用格仔排列（手機 2 欄、電腦 3 欄一排，好似 7-Eleven 嗰種格式），3 張或以下維持原本直排 -->
-                        <th:block th:if="${#lists.size(extraImages) >= 3}">
-                            <div class="row g-2 mb-5">
-                                <div class="col-6 col-md-4" th:if="${discount.imageUrl != null and discount.imageUrl != ''}">
-                                    <img th:src="${discount.imageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded shadow-sm clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
-                                </div>
-                                <div class="col-6 col-md-4 detail-text-cover" th:unless="${discount.imageUrl != null and discount.imageUrl != ''}">
-                                    <div class="cover-merchant"><i class="fa-solid fa-store me-2"></i><span th:text="${discount.merchantDisplay}">商戶</span></div>
-                                    <div class="cover-title" th:text="${discount.title}">優惠標題</div>
-                                </div>
-                                <div class="col-6 col-md-4" th:each="imgUrl : ${extraImages}">
-                                    <img th:src="${imgUrl}" th:alt="'額外宣傳圖'" class="img-fluid w-100 rounded shadow-sm clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
-                                </div>
-                            </div>
-                        </th:block>
-                        <th:block th:unless="${#lists.size(extraImages) >= 3}">
-                            <div class="d-flex flex-column gap-4 mb-5">
-                                <!-- 第一張：封面主圖（無圖時顯示文字格，唔顯示爛圖） -->
-                                <img th:if="${discount.imageUrl != null and discount.imageUrl != ''}" th:src="${discount.imageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded shadow-sm clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
-                                <div th:unless="${discount.imageUrl != null and discount.imageUrl != ''}" class="detail-text-cover">
-                                    <div class="cover-merchant"><i class="fa-solid fa-store me-2"></i><span th:text="${discount.merchantDisplay}">商戶</span></div>
-                                    <div class="cover-title" th:text="${discount.title}">優惠標題</div>
-                                </div>
-
-                                <!-- 第二張起：額外圖片 (如果有) -->
-                                <th:block th:if="${not #lists.isEmpty(extraImages)}">
-                                    <img th:each="imgUrl : ${extraImages}" th:src="${imgUrl}" th:alt="'額外宣傳圖'" class="img-fluid w-100 rounded shadow-sm clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
-                                </th:block>
-                            </div>
-                        </th:block>
-                        
-                        <!-- 5. 詳細文字內容 -->
-                        <h2 class="h4 fw-bold border-bottom pb-2 mb-4">優惠詳細圖文內容</h2>
-                        <div class="fs-5 text-dark mb-4 rich-content" style="line-height: 1.8; word-wrap: break-word;" th:utext="${discount.description}">
-                        </div>
-
-                        <!-- 新版面（2026-11-26）：綠色主按鈕去原帖（本站唔派券，唔做「領取優惠券」假功能） -->
-                        <div class="d-grid mb-5" th:if="${discount.sourceUrl != null}">
-                            <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener" class="btn btn-success btn-lg fw-bold py-3"><i class="fa-solid fa-arrow-up-right-from-square me-2"></i>去原帖睇詳情</a>
-                        </div>
-
-                        <!-- 📜 資料來源及條款撮要（次要資訊，收細顯示） -->
-                        <h3 class="h5 fw-bold text-muted border-bottom pb-2 mb-3">資料來源及條款撮要</h3>
-                        <div class="mb-5">
-                            <p th:if="${discount.terms != null and !discount.terms.trim().isEmpty()}" th:text="${discount.terms}" style="line-height: 1.8;"></p>
-                            <p th:if="${discount.sourceName != null}">
-                                <i class="fa-solid fa-circle-info me-1"></i>資料來源：<span th:text="${#strings.containsIgnoreCase(discount.sourceName, 'facebook') ? discount.sourceName : discount.sourceName + ' Facebook'}"></span>
-                            </p>
-                            <p class="text-muted" th:if="${(discount.terms == null or discount.terms.trim().isEmpty()) and discount.sourceName == null}">此優惠暫未提供條款撮要及官方來源連結，詳情以商戶官方公佈為準。</p>
-                            <p class="text-muted small">本站僅為優惠資訊整合平台，所有優惠詳情、條款及細則均以官方公佈為準。</p>
-                        </div>
-
-
-                        <!-- 6. 按鈕 -->
-                        <div class="d-grid gap-3 mt-5">
-                            <button onclick="shareWhatsApp()" class="btn btn-success btn-lg fw-bold py-3">
-                                <i class="fa-brands fa-whatsapp me-2"></i>分享呢個優惠畀 WhatsApp 朋友
-                            </button>
-                            <a href="/" class="btn btn-outline-secondary btn-lg fw-bold py-3"><i class="fa-solid fa-house me-2"></i>返回著數列表</a>
+                        <div class="col-6 col-md-4" th:each="imgUrl : ${extraImages}">
+                            <img th:src="${imgUrl}" th:alt="'優惠圖片'" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
                         </div>
                     </div>
-                </article>
-            </div>
+                </th:block>
+                <th:block th:unless="${#lists.size(extraImages) >= 3}">
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        <img th:if="${discount.imageUrl != null and discount.imageUrl != ''}" th:src="${discount.imageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
+                        <div th:unless="${discount.imageUrl != null and discount.imageUrl != ''}" class="detail-text-cover">
+                            <div class="cover-merchant" th:text="${discount.merchantDisplay}">商戶</div>
+                            <div class="cover-title" th:text="${discount.title}">優惠標題</div>
+                        </div>
+                        <th:block th:if="${not #lists.isEmpty(extraImages)}">
+                            <img th:each="imgUrl : ${extraImages}" th:src="${imgUrl}" th:alt="'優惠圖片'" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
+                        </th:block>
+                    </div>
+                </th:block>
+
+                <!-- 正文直接自然呈現，唔再硬加官腔「優惠詳細圖文內容」標題 -->
+                <div class="rich-content mb-4" th:utext="${discount.description}"></div>
+
+                <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
+                <div class="mb-4" th:if="${discount.sourceUrl != null}">
+                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener" class="jb-cta-primary">
+                        <span>去原帖睇詳情</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
+                    </a>
+                </div>
+
+                <!-- 文末自然備註（模仿港式著數網＊條款＋資料來源，唔再用生硬框框標題） -->
+                <div class="jb-terms-note" th:if="${(discount.terms != null and !discount.terms.trim().isEmpty()) or discount.sourceName != null}">
+                    <p class="mb-1" th:if="${discount.terms != null and !discount.terms.trim().isEmpty()}" th:text="'＊' + ${discount.terms}"></p>
+                    <p class="mb-0" th:if="${discount.sourceName != null}">
+                        資料來源：<span th:text="${#strings.containsIgnoreCase(discount.sourceName, 'facebook') ? discount.sourceName : discount.sourceName + ' Facebook'}"></span>
+                    </p>
+                </div>
+
+                <!-- 多渠道分享列（WhatsApp / Telegram / 複製連結 / 返回） -->
+                <div class="jb-share-bar">
+                    <span class="jb-share-label">分享：</span>
+                    <button type="button" onclick="shareWhatsApp()" class="jb-share-btn">
+                        <i class="fa-brands fa-whatsapp"></i> WhatsApp
+                    </button>
+                    <button type="button" onclick="shareTelegram()" class="jb-share-btn">
+                        <i class="fa-brands fa-telegram"></i> Telegram
+                    </button>
+                    <button type="button" id="copyLinkBtn" onclick="copyDealLink()" class="jb-share-btn">
+                        <i class="fa-regular fa-copy"></i> 複製連結
+                    </button>
+                    <a href="/" class="jb-share-btn ms-auto">返回列表</a>
+                </div>
+            </article>
+
+            <!-- 相關／其他最新著數（解決詳情頁死胡同，學 Jetso Today / GetJetso 留客動線） -->
+            <section class="jb-related-wrap" th:if="${relatedDiscounts != null and !relatedDiscounts.isEmpty()}">
+                <h2 class="jb-related-heading">其他最新著數</h2>
+                <div class="row row-cols-1 row-cols-sm-3 g-3">
+                    <th:block th:each="rel : ${relatedDiscounts}">
+                        <th:block th:replace="~{fragments :: dealCard(${rel})}"></th:block>
+                    </th:block>
+                </div>
+            </section>
         </div>
     </main>
 
-    <footer class="bg-dark text-white text-center py-4 mt-auto">
+    <footer class="jb-footer text-center">
         <div class="container">
-            <p class="mb-1 fw-bold fs-5">JetsoBanana 著數情報網</p>
+            <p class="mb-2 fw-bold text-white">JetsoBanana</p>
             <p class="mb-2">
-                <a href="/faq" class="text-white-50 me-3">常見問題</a>
-                <a href="/merchants" class="text-white-50 me-3">商戶專頁</a>
-                <a href="/guides" class="text-white-50 me-3">著數攻略</a>
-                <a href="/privacy" class="text-white-50 me-3">私隱政策</a>
-                <a href="/about" class="text-white-50 me-3">關於我們</a>
-                <a href="/contact" class="text-white-50">聯絡我們</a>
+                <a href="/merchants">全部商戶</a>
+                <a href="/guides">攻略</a>
+                <a href="/faq">常見問題</a>
+                <a href="/about">關於我們</a>
+                <a href="/privacy">私隱政策</a>
+                <a href="/contact">聯絡我們</a>
             </p>
-            <p class="mb-2">© 2026 JetsoBanana. All rights reserved.</p>
-            <small class="text-secondary" style="font-size: 0.8rem;">
-                免責聲明：本網站僅為優惠資訊整合平台，旨在為大眾提供免費著數情報。所有優惠詳情、條款及細則均以官方公佈為準。本站與相關商戶無任何直接交易或從屬關係，亦不對任何交易損失負責。
+            <p class="mb-2 text-secondary">© 2026 JetsoBanana</p>
+            <small class="text-secondary d-block mx-auto" style="max-width: 680px; font-size: 0.78rem;">
+                本網站僅整理各商戶公開優惠資訊，所有詳情及條款以官方公佈為準。
             </small>
         </div>
     </footer>
 
-    <!-- ==========================================
-         🌟 重新加入：JetsoBanana 專屬黃色頂 Bootstrap Modal 
-         ========================================== -->
+    <!-- 圖片放大 Modal -->
     <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
             <div class="modal-content bg-dark text-white border-0">
-                
-                <div class="modal-header position-relative" style="background-color: #FFDE00; border-bottom: 2px solid #000; height: 50px;">
-                    <button type="button" class="btn-close position-absolute" data-bs-dismiss="modal" aria-label="Close" style="right: 15px; top: 13px;"></button>
+                <div class="modal-header border-0 py-2 px-3">
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                
                 <div id="modalImageContainer" class="modal-body p-0 text-center"></div>
             </div>
         </div>
     </div>
 
-    <!-- Bootstrap 核心 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
     <script>
-        // WhatsApp 分享
         function shareWhatsApp() {
             const url = encodeURIComponent(window.location.href);
             const title = encodeURIComponent(document.title);
-            window.open('https://api.whatsapp.com/send?text=喂！睇吓呢個抵買優惠：' + title + ' %0A%0A' + url, '_blank');
+            window.open('https://api.whatsapp.com/send?text=' + title + '%0A' + url, '_blank');
         }
 
-        // 🌟 開啟圖片 Modal 嘅功能（按需插入 img，避免頁面初始存在空 src="" 嘅 img 標籤）
+        function shareTelegram() {
+            const url = encodeURIComponent(window.location.href);
+            const title = encodeURIComponent(document.title);
+            window.open('https://t.me/share/url?url=' + url + '&text=' + title, '_blank');
+        }
+
+        function copyDealLink() {
+            const btn = document.getElementById('copyLinkBtn');
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(window.location.href).then(function () {
+                    btn.textContent = '已複製連結';
+                    setTimeout(function () { btn.innerHTML = '<i class="fa-regular fa-copy"></i> 複製連結'; }, 2000);
+                });
+            }
+        }
+
         function openImageModal(imgSrc) {
             const container = document.getElementById('modalImageContainer');
             container.innerHTML = '';
@@ -256,4 +238,4 @@
         }
     </script>
 </body>
-</html>
+                                                          </html>

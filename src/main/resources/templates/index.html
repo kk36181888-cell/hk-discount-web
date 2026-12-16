@@ -6,12 +6,11 @@
      crossorigin="anonymous"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <!-- 🚀 SEO 升級：各頁獨立標題、描述、canonical 及社交分享預覽 -->
+
+    <!-- SEO 與社交分享預覽 -->
     <meta name="description" th:content="${pageDescription != null ? pageDescription : 'JetsoBanana - 為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
     <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
 
-    <!-- 📣 社交分享預覽 -->
     <meta property="og:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
     <meta property="og:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
     <meta property="og:type" content="website">
@@ -21,182 +20,128 @@
     <meta name="twitter:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
     <meta name="twitter:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
 
-    <!-- 🏷️ 專業升級：加入 Favicon 分頁小圖示 (直接用 SVG 唔使上載圖片) -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏷️</text></svg>">
-    
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+
     <title th:text="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">JetsoBanana - 全港著數導航</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { background-color: #f8f9fa; color: #333333; font-family: Arial, sans-serif; }
-        .top-header { background-color: #FFDE00; padding: 15px 0; border-bottom: 1px solid #e0c200; }
-        .brand-logo { font-size: 2rem; font-weight: bold; color: #000; text-decoration: none; }
-        .sub-nav { background-color: #FFDE00; border-bottom: 2px solid #000; margin-bottom: 40px; }
-        .sub-nav a { color: #000; text-decoration: none; padding: 12px 25px; display: inline-block; font-weight: bold; transition: background-color 0.2s; }
-        .sub-nav a:hover, .sub-nav a.active { background-color: #000; color: #FFDE00; }
-        /* 📱 手機版收窄頂部：導覽列改單行橫向滑動，唔再疊成四行霸住首屏 */
-        @media (max-width: 767.98px) {
-            .top-header { padding: 10px 0; }
-            .brand-logo { font-size: 1.5rem; }
-            .sub-nav { margin-bottom: 20px; }
-            .sub-nav .container {
-                display: flex; flex-wrap: nowrap; overflow-x: auto;
-                -webkit-overflow-scrolling: touch; scrollbar-width: none;
-                text-align: left; padding-left: 8px; padding-right: 8px;
-            }
-            .sub-nav .container::-webkit-scrollbar { display: none; }
-            .sub-nav a { padding: 9px 12px; font-size: 0.9rem; white-space: nowrap; flex-shrink: 0; }
-        }
-
-
-        .wellcome-banner-card {
-            border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            background: #fff; border: 2px solid #ebebeb; display: flex; flex-direction: column; height: 100%;
-        }
-        .wellcome-banner-card:hover { transform: translateY(-8px); box-shadow: 0 12px 30px rgba(255, 222, 0, 0.4); border-color: #FFDE00; }
-        
-        .card-img-wrapper { height: 220px; background-color: #f1f1f1; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f1f1f1; }
-        .card-img-wrapper img { width: 100%; height: 100%; object-fit: contain; }
-        /* 無圖後備封面（2026-10-29）：封面連結為空（例如影片帖）時，唔顯示爛圖，改顯示黃色文字格（商戶＋標題），訪客一眼睇明係咩優惠 */
-        .card-text-cover { height: 220px; background-color: #FFDE00; border-bottom: 1px solid #f1f1f1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; overflow: hidden; }
-        .card-text-cover .cover-merchant { font-size: 1rem; font-weight: bold; margin-bottom: 8px; }
-        .card-text-cover .cover-title { font-size: 1.05rem; font-weight: bold; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-
-        .card-content { padding: 20px; display: flex; flex-direction: column; flex-grow: 1; }
-        /* 日期徽章放大：Bootstrap 預設徽章字太細，卡面日期睇唔到，改大約三成並加粗 */
-        .card-content .badge { font-size: 1rem; padding: 0.55em 0.9em; font-weight: bold; }
-        .carved-title-bar {
-            background-color: #ffffff; color: #000000;
-            border-left: 5px solid #FFDE00; border-bottom: 1px solid #f1f1f1; font-size: 1.15rem; line-height: 1.35;
-            /* 標題最多四行（2026-10-29：兩行截到字，用戶要求加大標題格；2026-10-30：黃色太多，標題格改白底＋左邊黃線做品牌點綴）四行高度固定，卡片對齊 */
-            display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-            min-height: 5.4em;
-        }
-        /* 🏪 首頁按商戶分組 (2026-11-14)：chips 橫向碌、唔換行；撳 chips 平滑跳去嗰間商戶 */
-        html { scroll-behavior: smooth; }
-        .merchant-chips { scrollbar-width: thin; }
-        .merchant-chips .chip { white-space: nowrap; }
-        .merchant-section { scroll-margin-top: 16px; }
-    </style>
+    <link rel="stylesheet" href="/site.css">
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-    <header class="top-header">
-        <div class="container d-flex flex-wrap align-items-center justify-content-between">
-            <a href="/" class="brand-logo mb-2 mb-md-0">JetsoBanana</a>
-            <form class="d-flex" action="/search" method="get">
-                <input class="form-control me-2" type="search" name="keyword" th:value="${searchKeyword}" placeholder="搵優惠 (例: 百佳)..." required>
-                <button class="btn btn-dark fw-bold" type="submit" style="white-space: nowrap;"><i class="fa-solid fa-magnifying-glass"></i></button>
+    <header class="jb-header">
+        <div class="container jb-header-inner d-flex flex-wrap align-items-center justify-content-between">
+            <a href="/" class="jb-brand">
+                <span class="jb-brand-mark" aria-hidden="true"></span>
+                <span>JetsoBanana</span>
+                <span class="jb-brand-tag">香港著數</span>
+            </a>
+            <form class="jb-search" action="/search" method="get">
+                <input type="search" name="keyword" th:value="${searchKeyword}" placeholder="搜尋商戶或貨品（例：百佳）" required>
+                <button type="submit" aria-label="搜尋"><i class="fa-solid fa-magnifying-glass"></i></button>
             </form>
         </div>
     </header>
 
-    <nav class="sub-nav text-center" aria-label="主導航">
-        <div class="container">
-            <a href="/" th:classappend="${currentUrl == '/'} ? 'active' : ''"><i class="fa-solid fa-house me-2"></i>首頁</a>
-            <a href="/supermarket" th:classappend="${currentUrl == '/supermarket'} ? 'active' : ''"><i class="fa-solid fa-cart-shopping me-2"></i>超市著數</a>
-            <a href="/dining" th:classappend="${currentUrl == '/dining'} ? 'active' : ''"><i class="fa-solid fa-utensils me-2"></i>飲食優惠</a>
-            <a href="/warehouse" th:classappend="${currentUrl == '/warehouse'} ? 'active' : ''"><i class="fa-solid fa-box-open me-2"></i>開倉減價</a>
-            <a href="/others" th:classappend="${currentUrl == '/others'} ? 'active' : ''"><i class="fa-solid fa-gift me-2"></i>其他著數</a>
-            <a href="/merchants" th:classappend="${currentUrl == '/merchants'} ? 'active' : ''"><i class="fa-solid fa-store me-2"></i>商戶專頁</a>
-            <a href="/faq"><i class="fa-solid fa-circle-question me-2"></i>常見問題</a>
-            <a href="/guides" th:classappend="${currentUrl == '/guides'} ? 'active' : ''"><i class="fa-solid fa-book-open me-2"></i>著數攻略</a>
+    <nav class="jb-nav" aria-label="主導航">
+        <div class="container jb-nav-inner">
+            <a href="/" th:classappend="${currentUrl == '/'} ? 'active' : ''">首頁</a>
+            <a href="/supermarket" th:classappend="${currentUrl == '/supermarket'} ? 'active' : ''">超市</a>
+            <a href="/dining" th:classappend="${currentUrl == '/dining'} ? 'active' : ''">餐飲</a>
+            <a href="/warehouse" th:classappend="${currentUrl == '/warehouse'} ? 'active' : ''">家品開倉</a>
+            <a href="/others" th:classappend="${currentUrl == '/others'} ? 'active' : ''">其他著數</a>
+            <a href="/merchants" th:classappend="${currentUrl == '/merchants'} ? 'active' : ''">全部商戶</a>
+            <a href="/guides" th:classappend="${currentUrl == '/guides'} ? 'active' : ''">攻略</a>
+            <a href="/faq" th:classappend="${currentUrl == '/faq'} ? 'active' : ''">常見問題</a>
         </div>
     </nav>
 
-    <!-- 🏗️ 語意化 HTML：使用 main 包住核心內容 -->
     <main class="container mb-5 flex-grow-1">
-        
-
-
-        <h1 class="h4 fw-bold mb-4" style="border-left: 5px solid #FFDE00; padding-left: 12px; color: #000;">
-            <span th:if="${merchantName != null}"><i class="fa-solid fa-store me-2"></i> <span th:text="${merchantName}"></span> 全部優惠</span>
-            <span th:if="${merchantName == null and searchKeyword != null}"><i class="fa-solid fa-magnifying-glass me-2"></i>搜尋結果: "<span th:text="${searchKeyword}"></span>"</span>
-            <span th:if="${merchantName == null and searchKeyword == null}"><i th:class="${pageHeadingIcon != null ? pageHeadingIcon + ' me-2' : 'fa-solid fa-fire me-2'}"></i><span th:text="${pageHeading != null ? pageHeading : '最新著數優惠'}">最新著數優惠</span></span>
-        </h1>
-
-        <!-- 🔥 排序切換：最新 / 最熱門 (瀏覽量) -->
-        <div class="mb-4 d-flex gap-2">
-            <a th:href="@{${currentUrl}(sort='latest', keyword=${searchKeyword})}" class="btn fw-bold" th:classappend="${sort != 'hot'} ? 'btn-dark' : 'btn-outline-dark'"><i class="fa-solid fa-clock me-1"></i>最新</a>
-            <a th:href="@{${currentUrl}(sort='hot', keyword=${searchKeyword})}" class="btn fw-bold" th:classappend="${sort == 'hot'} ? 'btn-dark' : 'btn-outline-dark'"><i class="fa-solid fa-fire me-1"></i>最熱門</a>
+        <div class="jb-page-bar">
+            <h1 class="jb-page-title">
+                <span th:if="${merchantName != null}"><span th:text="${merchantName}"></span> 全部優惠</span>
+                <span th:if="${merchantName == null and searchKeyword != null}">搜尋「<span th:text="${searchKeyword}"></span>」</span>
+                <span th:if="${merchantName == null and searchKeyword == null}" th:text="${pageHeading != null ? pageHeading : '最新著數優惠'}">最新著數優惠</span>
+            </h1>
+            <div class="jb-sort-tabs" role="group" aria-label="排序方式">
+                <a th:href="@{${currentUrl}(sort='latest', keyword=${searchKeyword})}" th:classappend="${sort != 'hot'} ? 'active' : ''">最新</a>
+                <a th:href="@{${currentUrl}(sort='hot', keyword=${searchKeyword})}" th:classappend="${sort == 'hot'} ? 'active' : ''">熱門</a>
+            </div>
         </div>
 
-        <!-- 🏪 首頁按商戶分組 (2026-11-14)：商戶快跳 chips，撳一下即跳去嗰間商戶嘅 section -->
-        <div th:if="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="merchant-chips d-flex gap-2 overflow-auto pb-2 mb-4" role="navigation" aria-label="快速跳去商戶">
-            <span class="flex-shrink-0 fw-bold align-self-center text-muted small">跳去商戶：</span>
-            <a th:each="group : ${merchantGroups}" th:href="'#' + ${group.slug}" class="btn btn-outline-dark btn-sm fw-bold flex-shrink-0 chip" th:text="${group.merchant}"></a>
+        <!-- 首頁按商戶快速跳轉 -->
+        <div th:if="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="merchant-chips" role="navigation" aria-label="快速跳去商戶">
+            <span class="merchant-chips-label">跳去商戶</span>
+            <a th:each="group : ${merchantGroups}" th:href="'#' + ${group.slug}" class="chip" th:text="${group.merchant}"></a>
         </div>
 
         <div th:if="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}">
-            <section th:each="group : ${merchantGroups}" th:id="${group.slug}" class="merchant-section mb-5">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3" style="border-left: 5px solid #FFDE00; padding-left: 12px;">
-                    <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-store me-2"></i><span th:text="${group.merchant}"></span> <span class="badge bg-dark ms-1" th:text="${group.totalCount} + ' 個優惠'"></span></h2>
-                    <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="btn btn-outline-dark btn-sm fw-bold">睇晒全部 <i class="fa-solid fa-arrow-right ms-1"></i></a>
+            <section th:each="group : ${merchantGroups}" th:id="${group.slug}" class="merchant-section">
+                <div class="jb-section-head">
+                    <h2 class="jb-section-title">
+                        <span th:text="${group.merchant}"></span>
+                        <span class="jb-section-count" th:text="${group.totalCount} + ' 個優惠'"></span>
+                    </h2>
+                    <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="jb-section-more">睇晒全部 →</a>
                 </div>
-                <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
                     <th:block th:each="discount : ${group.visibleDeals}">
                         <th:block th:replace="~{fragments :: dealCard(${discount})}"></th:block>
                     </th:block>
                 </div>
                 <div class="text-center mt-3" th:if="${group.remainingCount > 0}">
-                    <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="btn btn-outline-dark fw-bold">睇埋其餘 <span th:text="${group.remainingCount}"></span> 張優惠 <i class="fa-solid fa-arrow-right ms-1"></i></a>
+                    <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="jb-more-btn">睇埋其餘 <span th:text="${group.remainingCount}"></span> 張優惠 →</a>
                 </div>
             </section>
         </div>
 
-        <!-- 扁平列表：分類／搜尋／商戶頁繼續用；首頁分組時唔顯示 -->
-        <div th:unless="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-            <!-- 🏗️ 語意化 HTML：使用 article 代表獨立文章/優惠 -->
+        <!-- 扁平列表：分類／搜尋／商戶頁（4 欄正方形滿版卡片，貼近港式著數網高密度瀏覽體驗） -->
+        <div th:unless="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="jb-flat-grid row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
             <th:block th:each="discount : ${discountPage.content}">
                 <th:block th:replace="~{fragments :: dealCard(${discount})}"></th:block>
             </th:block>
         </div>
 
         <nav th:if="${discountPage.totalPages > 1}" aria-label="分頁導航" class="mt-5">
-            <ul class="pagination justify-content-center pagination-lg shadow-sm" style="border-radius: 8px;">
+            <ul class="pagination justify-content-center">
                 <li class="page-item" th:classappend="${discountPage.first} ? 'disabled'">
-                    <a class="page-link fw-bold" style="color: #000;" th:href="@{${currentUrl}(page=${discountPage.number - 1}, keyword=${searchKeyword}, sort=${sort})}" tabindex="-1">
-                        <i class="fa-solid fa-angle-left me-2"></i>上一頁
-                    </a>
+                    <a class="page-link text-dark" th:href="@{${currentUrl}(page=${discountPage.number - 1}, keyword=${searchKeyword}, sort=${sort})}" tabindex="-1">上一頁</a>
                 </li>
                 <li class="page-item" th:each="i : ${#numbers.sequence(0, discountPage.totalPages - 1)}" th:classappend="${i == discountPage.number} ? 'active'">
-                    <a class="page-link fw-bold" 
-                       th:style="${i == discountPage.number} ? 'background-color: #FFDE00; border-color: #FFDE00; color: #000;' : 'color: #333;'" 
-                       th:href="@{${currentUrl}(page=${i}, keyword=${searchKeyword}, sort=${sort})}" th:text="${i + 1}">1</a>
+                    <a class="page-link" th:style="${i == discountPage.number} ? 'background-color: #171717; border-color: #171717; color: #fff;' : 'color: #333;'" th:href="@{${currentUrl}(page=${i}, keyword=${searchKeyword}, sort=${sort})}" th:text="${i + 1}">1</a>
                 </li>
                 <li class="page-item" th:classappend="${discountPage.last} ? 'disabled'">
-                    <a class="page-link fw-bold" style="color: #000;" th:href="@{${currentUrl}(page=${discountPage.number + 1}, keyword=${searchKeyword}, sort=${sort})}">
-                        下一頁<i class="fa-solid fa-angle-right ms-2"></i>
-                    </a>
+                    <a class="page-link text-dark" th:href="@{${currentUrl}(page=${discountPage.number + 1}, keyword=${searchKeyword}, sort=${sort})}">下一頁</a>
                 </li>
             </ul>
         </nav>
 
-        <!-- 🛠️ UX 升級：搜尋冇結果嗰陣畀個掣人撳返出去 -->
         <div th:if="${discountPage.empty}" class="text-center py-5 text-muted">
-            <h4 class="mb-4"><i class="fa-solid fa-face-frown-open me-2"></i>目前未有相關優惠</h4>
-            <a href="/" class="btn btn-outline-dark btn-lg fw-bold"><i class="fa-solid fa-house me-2"></i>返回所有優惠</a>
+            <p class="mb-3">暫時搵唔到相關優惠。</p>
+            <a href="/" class="jb-more-btn">返去睇最新優惠</a>
         </div>
     </main>
 
-    <footer class="bg-dark text-white text-center py-4 mt-auto">
+    <footer class="jb-footer text-center">
         <div class="container">
-            <p class="mb-1 fw-bold fs-5">JetsoBanana 著數情報網</p>
+            <p class="mb-2 fw-bold text-white">JetsoBanana</p>
             <p class="mb-2">
-                <a href="/faq" class="text-white-50 me-3">常見問題</a>
-                <a href="/merchants" class="text-white-50 me-3">商戶專頁</a>
-                <a href="/guides" class="text-white-50 me-3">著數攻略</a>
-                <a href="/privacy" class="text-white-50 me-3">私隱政策</a>
-                <a href="/about" class="text-white-50 me-3">關於我們</a>
-                <a href="/contact" class="text-white-50">聯絡我們</a>
+                <a href="/merchants">全部商戶</a>
+                <a href="/guides">攻略</a>
+                <a href="/faq">常見問題</a>
+                <a href="/about">關於我們</a>
+                <a href="/privacy">私隱政策</a>
+                <a href="/contact">聯絡我們</a>
             </p>
-            <p class="mb-2">© 2026 JetsoBanana. All rights reserved.</p>
-            <small class="text-secondary" style="font-size: 0.8rem;">
-                免責聲明：本網站僅為優惠資訊整合平台，旨在為大眾提供免費著數情報。所有優惠詳情、條款及細則均以官方公佈為準。本站與相關商戶無任何直接交易或從屬關係，亦不對任何交易損失負責。
+            <p class="mb-2 text-secondary">© 2026 JetsoBanana</p>
+            <small class="text-secondary d-block mx-auto" style="max-width: 680px; font-size: 0.78rem;">
+                本網站僅整理各商戶公開優惠資訊，所有詳情及條款以官方公佈為準。
             </small>
         </div>
     </footer>
 
 </body>
-</html>
+    </html>
