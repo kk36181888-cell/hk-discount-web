@@ -2,6 +2,8 @@ package com.discount.discount_web.service;
 
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.repository.DiscountRepository;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -11,8 +13,8 @@ import java.util.List;
 /**
  * ⏰ 無結束日期優惠 45 日自動退回待審規則：
  * 前台對 endDate IS NULL 嘅優惠唔會自動隱藏，時間一長好易變萬年過期帖兼霸佔熱門位。
- * 每日凌晨 03:30 (香港時間) 自動掃描：任何 PUBLISHED、冇結束日期、且建立／上次上架已滿 45 日嘅優惠，
- * 自動轉回 PENDING（前台同 sitemap 即時隱藏，但保留喺後台待審，唔會誤刪）。
+ * 每日凌晨 03:30 (香港時間) 自動掃描；為防 Render 免費方案凌晨休眠錯過排程，
+ * 亦會喺應用啟動完成後及每日 /api/ingest/run 被喚醒時各補跑一次（冪等安全）。
  */
 @Service
 public class DatelessExpiryService {
@@ -27,9 +29,26 @@ public class DatelessExpiryService {
 
     @Scheduled(cron = "0 30 3 * * *", zone = "Asia/Hong_Kong")
     public void scheduledDemote() {
-        int moved = demoteStaleDatelessDeals(LocalDateTime.now());
+        runAndLog("定時排程");
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void demoteOnStartup() {
+        try {
+            runAndLog("啟動檢查");
+        } catch (Exception e) {
+            System.out.println("⚠️ 啟動時檢查 45 日無日期優惠失敗: " + e.getMessage());
+        }
+    }
+
+    public int demoteNow() {
+        return demoteStaleDatelessDeals(LocalDateTime.now(Discount.HK_ZONE));
+    }
+
+    private void runAndLog(String trigger) {
+        int moved = demoteNow();
         if (moved > 0) {
-            System.out.println("⏰ 無結束日期滿 " + MAX_DATELESS_DAYS + " 日自動退回待審：" + moved + " 則");
+            System.out.println("⏰ [" + trigger + "] 無結束日期滿 " + MAX_DATELESS_DAYS + " 日自動退回待審：" + moved + " 則");
         }
     }
 
