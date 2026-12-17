@@ -1049,7 +1049,4 @@ body {
         width: 38px;
         height: 38px;
     }
-    .jb-secondary-actions {
-        flex-direction: column;
-    }
 }

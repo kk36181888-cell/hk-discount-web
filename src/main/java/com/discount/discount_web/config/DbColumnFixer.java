@@ -1,5 +1,7 @@
 package com.discount.discount_web.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DbColumnFixer implements ApplicationRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(DbColumnFixer.class);
     private final JdbcTemplate jdbcTemplate;
 
     public DbColumnFixer(JdbcTemplate jdbcTemplate) {
@@ -30,6 +33,8 @@ public class DbColumnFixer implements ApplicationRunner {
         widenVarchar("description", 5000);
         widenVarchar("image_url", 1000);
         widenVarchar("source_url", 1000);
+        widenVarchar("terms", 2000);
+        widenVarchar("source_key", 500);
         widenToText("additional_images");
         backfillCreatedAt();
     }
@@ -39,10 +44,10 @@ public class DbColumnFixer implements ApplicationRunner {
             int updated = jdbcTemplate.update(
                     "UPDATE discounts SET created_at = COALESCE(scraped_at, CURRENT_TIMESTAMP) WHERE created_at IS NULL");
             if (updated > 0) {
-                System.out.println("🔧 discounts.created_at 已自動回填 " + updated + " 筆舊紀錄");
+                log.info("discounts.created_at 已自動回填 {} 筆舊紀錄", updated);
             }
         } catch (Exception e) {
-            System.out.println("⚠️ discounts.created_at 回填失敗: " + e.getMessage());
+            log.warn("discounts.created_at 回填失敗: {}", e.getMessage());
         }
     }
 
@@ -50,16 +55,16 @@ public class DbColumnFixer implements ApplicationRunner {
         try {
             Integer len = jdbcTemplate.queryForObject(
                     "SELECT character_maximum_length FROM information_schema.columns " +
-                    "WHERE table_name = 'discounts' AND column_name = '" + column + "'",
-                    Integer.class);
+                    "WHERE table_schema = current_schema() AND table_name = 'discounts' AND column_name = ?",
+                    Integer.class,
+                    column);
             if (len != null && len < targetLength) {
                 jdbcTemplate.execute("ALTER TABLE discounts ALTER COLUMN " + column +
                         " TYPE varchar(" + targetLength + ")");
-                System.out.println("🔧 discounts." + column + " 已由 varchar(" + len +
-                        ") 擴闊到 varchar(" + targetLength + ")");
+                log.info("discounts.{} 已由 varchar({}) 擴闊到 varchar({})", column, len, targetLength);
             }
         } catch (Exception e) {
-            System.out.println("⚠️ discounts." + column + " 欄位檢查/擴闊失敗: " + e.getMessage());
+            log.debug("discounts.{} 欄位檢查/擴闊略過: {}", column, e.getMessage());
         }
     }
 
@@ -67,14 +72,15 @@ public class DbColumnFixer implements ApplicationRunner {
         try {
             String dataType = jdbcTemplate.queryForObject(
                     "SELECT data_type FROM information_schema.columns " +
-                    "WHERE table_name = 'discounts' AND column_name = '" + column + "'",
-                    String.class);
+                    "WHERE table_schema = current_schema() AND table_name = 'discounts' AND column_name = ?",
+                    String.class,
+                    column);
             if (dataType != null && !"text".equals(dataType)) {
                 jdbcTemplate.execute("ALTER TABLE discounts ALTER COLUMN " + column + " TYPE TEXT");
-                System.out.println("🔧 discounts." + column + " 已由 " + dataType + " 改為 TEXT");
+                log.info("discounts.{} 已由 {} 改為 TEXT", column, dataType);
             }
         } catch (Exception e) {
-            System.out.println("⚠️ discounts." + column + " 欄位檢查/擴闊失敗: " + e.getMessage());
+            log.debug("discounts.{} 欄位檢查/擴闊略過: {}", column, e.getMessage());
         }
     }
 }
