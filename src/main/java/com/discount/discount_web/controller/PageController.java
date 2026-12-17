@@ -19,6 +19,7 @@ import org.jsoup.safety.Safelist;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -34,8 +35,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -183,7 +186,12 @@ public class PageController {
     }
 
     @GetMapping("/search")
-    public String search(@RequestParam String keyword, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
+    public String search(@RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
+        String trimmedKeyword = keyword == null ? "" : keyword.trim();
+        if (trimmedKeyword.isEmpty()) {
+            return "redirect:/";
+        }
+        keyword = trimmedKeyword;
         sort = normalizeSort(sort);
         Pageable pageable = allPage();
         // 🔍 搜尋改行 SearchService：多欄位＋同義詞＋分類詞，唔再淨係逐字對標題同描述
@@ -237,7 +245,7 @@ public class PageController {
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
         model.addAttribute("pageTitle", "家品開倉及減價優惠 - JetsoBanana");
-        model.addAttribute("pageDescription", "搜羅全港最新家品及開倉大減價情報，包括宜家 IKEA、實惠、JHC 真好城等最新優惠。");
+        model.addAttribute("pageDescription", "搜羅全港最新家品及開倉大減價情報，包括宜家 IKEA、實惠、JHC 日本城等最新優惠。");
         model.addAttribute("pageHeading", "家品開倉");
         model.addAttribute("pageHeadingIcon", "fa-solid fa-box-open");
         model.addAttribute("canonicalUrl", siteBase() + "/warehouse");
@@ -325,8 +333,8 @@ public class PageController {
             return "contact";
         }
         ContactMessage cm = new ContactMessage();
-        cm.setName(name == null ? null : name.trim());
-        cm.setContact(contact == null ? null : contact.trim());
+        cm.setName(trimToNull(name, 200));
+        cm.setContact(trimToNull(contact, 200));
         cm.setSubject(cleanSubject.length() > 200 ? cleanSubject.substring(0, 200) : cleanSubject);
         cm.setMessage(cleanMessage.length() > 2000 ? cleanMessage.substring(0, 2000) : cleanMessage);
         contactMessageRepository.save(cm);
@@ -380,12 +388,39 @@ public class PageController {
     @GetMapping("/merchant/{name}")
     public String merchant(@PathVariable String name, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
         sort = normalizeSort(sort);
-        // 🏪 商戶名正規化：/merchant/JHC 同 /merchant/JHC 真好城去同一個頁面，睇晒全部變體
+        // 🏪 商戶名正規化：同首頁分組／商戶一覽共用 MerchantNames.canonical，並支援「其他商戶」分組
         String canonicalName = MerchantNames.canonical(name);
-        List<String> variants = MerchantNames.variants(canonicalName);
-        if (variants.isEmpty()) { variants = List.of(name); }
+        if (canonicalName == null || canonicalName.isBlank()) {
+            return "redirect:/merchants";
+        }
+        boolean isUnknown = MerchantGrouping.UNKNOWN_MERCHANT.equals(canonicalName);
+        String canonicalLower = canonicalName.toLowerCase(Locale.ROOT);
+        String rawLower = name.trim().toLowerCase(Locale.ROOT);
+        List<Discount> matched = new ArrayList<>();
+        for (Discount d : discountRepository.findAllPublished()) {
+            String display = MerchantNames.canonical(d.getMerchantDisplay());
+            if (isUnknown) {
+                if (display == null || display.isBlank()) {
+                    matched.add(d);
+                }
+            } else {
+                boolean merchantMatch = canonicalName.equals(display);
+                String titleLower = d.getTitle() == null ? "" : d.getTitle().toLowerCase(Locale.ROOT);
+                boolean titleMatch = !titleLower.isEmpty() && (titleLower.contains(canonicalLower) || (!rawLower.isEmpty() && titleLower.contains(rawLower)));
+                if (merchantMatch || titleMatch) {
+                    matched.add(d);
+                }
+            }
+        }
+        if ("hot".equals(sort)) {
+            matched.sort(Comparator.comparingInt(Discount::getViewCount).reversed()
+                    .thenComparing(Comparator.comparing(Discount::getId).reversed()));
+        } else {
+            matched.sort(Comparator.comparing(Discount::getId).reversed());
+        }
         Pageable pageable = allPage();
-        Page<Discount> result = "hot".equals(sort) ? discountRepository.findByMerchantInOrTitleOrderByViewCountDesc(variants, canonicalName, name, pageable) : discountRepository.findByMerchantInOrTitle(variants, canonicalName, name, pageable);
+        int end = Math.min(pageable.getPageSize(), matched.size());
+        Page<Discount> result = new PageImpl<>(matched.subList(0, end), pageable, matched.size());
         model.addAttribute("discountPage", result);
         model.addAttribute("currentUrl", "/merchant/" + canonicalName);
         model.addAttribute("searchKeyword", null);
@@ -491,8 +526,21 @@ public class PageController {
         model.addAttribute("discount", new Discount());
         model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
         model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
+        model.addAttribute("messageCount", contactMessageRepository.count());
         model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         return "admin";
+    }
+
+    @GetMapping("/daybuy-hq/messages")
+    public String messagesPage(Model model) {
+        model.addAttribute("messages", contactMessageRepository.findAllByOrderByCreatedAtDesc());
+        return "messages";
+    }
+
+    @PostMapping("/daybuy-hq/messages/delete/{id}")
+    public String deleteMessage(@PathVariable Long id) {
+        contactMessageRepository.deleteById(id);
+        return "redirect:/daybuy-hq/messages";
     }
 
     // ==========================================
@@ -540,6 +588,7 @@ public class PageController {
         model.addAttribute("discount", existingDiscount); 
         model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
         model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
+        model.addAttribute("messageCount", contactMessageRepository.count());
         model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         return "admin";
     }
@@ -599,7 +648,8 @@ public class PageController {
         discount.setDescription(sanitizeDescription(discount.getDescription()));
 
         // 🏪 商戶名正規化：JHC / 百佳 PARKnSHOP 等寫法入庫即轉做 canonical 名，唔好再分裂商戶頁
-        discount.setMerchant(MerchantNames.canonical(discount.getMerchant()));
+        discount.setMerchant(MerchantNames.canonical(trimToNull(discount.getMerchant(), 255)));
+        discount.setSourceName(trimToNull(discount.getSourceName(), 255));
 
         if (discount.getId() != null) {
             Discount existing = discountRepository.findById(discount.getId()).orElse(null);
@@ -637,6 +687,17 @@ public class PageController {
         }
         Safelist customSafelist = Safelist.relaxed().addAttributes(":all", "style", "class");
         return Jsoup.clean(html, customSafelist);
+    }
+
+    private static String trimToNull(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() > maxLen ? trimmed.substring(0, maxLen) : trimmed;
     }
 
     // 🛡️ 只接受 http／https，否則返 null（擋 javascript: 等危險 scheme）

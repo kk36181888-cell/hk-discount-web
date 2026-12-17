@@ -159,10 +159,16 @@
                             <i class="fa-solid fa-list me-2"></i>前台公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
                             <small class="text-white-50 fw-normal ms-1" th:text="'／全部 ' + ${#lists.size(discounts)}">／全部 0</small>
                         </span>
-                        <a href="/daybuy-hq/review" class="btn btn-warning btn-sm fw-bold">
-                            <i class="fa-solid fa-robot me-1"></i>待審入貨
-                            <span class="badge bg-danger" th:if="${pendingCount != null and pendingCount > 0}" th:text="${pendingCount}">0</span>
-                        </a>
+                        <div class="d-flex gap-2 align-items-center">
+                            <a href="/daybuy-hq/messages" class="btn btn-outline-light btn-sm fw-bold">
+                                <i class="fa-solid fa-envelope me-1"></i>訪客留言
+                                <span class="badge bg-info text-dark" th:if="${messageCount != null and messageCount > 0}" th:text="${messageCount}">0</span>
+                            </a>
+                            <a href="/daybuy-hq/review" class="btn btn-warning btn-sm fw-bold">
+                                <i class="fa-solid fa-robot me-1"></i>待審入貨
+                                <span class="badge bg-danger" th:if="${pendingCount != null and pendingCount > 0}" th:text="${pendingCount}">0</span>
+                            </a>
+                        </div>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">

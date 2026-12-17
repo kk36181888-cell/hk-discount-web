@@ -109,7 +109,7 @@
                 <div class="rich-content mb-4" th:utext="${discount.description}"></div>
 
                 <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
-                <div class="mb-4" th:if="${discount.sourceUrl != null}">
+                <div class="mb-4" th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}">
                     <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener" class="jb-cta-primary">
                         <span>去原帖睇詳情</span>
                         <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
@@ -117,10 +117,10 @@
                 </div>
 
                 <!-- 文末自然備註（模仿港式著數網＊條款＋資料來源，唔再用生硬框框標題） -->
-                <div class="jb-terms-note" th:if="${(discount.terms != null and !discount.terms.trim().isEmpty()) or discount.sourceName != null}">
+                <div class="jb-terms-note" th:if="${(discount.terms != null and !discount.terms.trim().isEmpty()) or (discount.sourceName != null and !discount.sourceName.trim().isEmpty())}">
                     <p class="mb-1" th:if="${discount.terms != null and !discount.terms.trim().isEmpty()}" th:text="'＊' + ${discount.terms}"></p>
-                    <p class="mb-0" th:if="${discount.sourceName != null}">
-                        資料來源：<span th:text="${#strings.containsIgnoreCase(discount.sourceName, 'facebook') ? discount.sourceName : discount.sourceName + ' Facebook'}"></span>
+                    <p class="mb-0" th:if="${discount.sourceName != null and !discount.sourceName.trim().isEmpty()}">
+                        資料來源：<span th:text="${discount.sourceName.trim()}"></span>
                     </p>
                 </div>
 

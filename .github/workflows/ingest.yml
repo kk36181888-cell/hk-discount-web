@@ -13,7 +13,7 @@ jobs:
       - name: Wake up Render service
         run: |
           for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://jetsobanana.com/ || true)
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://jetsobanana.com/healthz || true)
             echo "wake attempt $i -> HTTP $code"
             if [ "$code" = "200" ]; then break; fi
             sleep 20

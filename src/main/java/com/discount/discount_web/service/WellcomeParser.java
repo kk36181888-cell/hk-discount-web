@@ -23,7 +23,7 @@ public class WellcomeParser {
 
     public static final String SOURCE_NAME = "惠康官方網店";
     private static final String HOME_URL = "https://www.wellcome.com.hk/";
-    private static final String USER_AGENT = "DayBuyBot/1.0 (+https://daybuy2.onrender.com)";
+    private static final String USER_AGENT = "JetsoBananaBot/1.0 (+https://jetsobanana.com)";
     private static final int MAX_CAMPAIGNS_PER_RUN = 6;
 
     public List<ScrapedDeal> fetchDeals() throws Exception {

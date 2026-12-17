@@ -13,7 +13,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.time.LocalDate;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -139,7 +138,7 @@ class UiConsistencyTest {
         expired.setMerchant("百佳");
         expired.setCategory("supermarket");
         expired.setStatus("PUBLISHED");
-        expired.setEndDate(LocalDate.now().minusDays(2));
+        expired.setEndDate(Discount.todayHk().minusDays(2));
         discountRepository.save(expired);
 
         Cookie adminCookie = new Cookie("DAYBUY_ADMIN_TOKEN", jwtUtil.generateToken("testadmin"));

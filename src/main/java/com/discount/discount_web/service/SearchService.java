@@ -56,10 +56,13 @@ public class SearchService {
         SYNONYMS.put("汽水", List.of("汽水", "可樂", "梳打", "soda"));
 
         CATEGORY_WORDS.put("餐飲", "dining");
+        CATEGORY_WORDS.put("飲食", "dining");
         CATEGORY_WORDS.put("超市", "supermarket");
         CATEGORY_WORDS.put("便利店", "supermarket");
         CATEGORY_WORDS.put("倉庫", "warehouse");
         CATEGORY_WORDS.put("家居", "warehouse");
+        CATEGORY_WORDS.put("家品", "warehouse");
+        CATEGORY_WORDS.put("開倉", "warehouse");
         CATEGORY_WORDS.put("其他", "others");
     }
 
@@ -94,7 +97,8 @@ public class SearchService {
         if (categoryCode != null && categoryCode.equals(d.getCategory())) {
             return true;
         }
-        String haystack = joinLower(d.getTitle(), d.getDescription(), d.getMerchant(), d.getTerms(), d.getSourceName());
+        String plainDesc = d.getDescription() == null ? null : org.jsoup.Jsoup.parse(d.getDescription()).text();
+        String haystack = joinLower(d.getTitle(), plainDesc, d.getMerchant(), d.getTerms(), d.getSourceName());
         for (String term : terms) {
             if (!term.isEmpty() && haystack.contains(term)) {
                 return true;
