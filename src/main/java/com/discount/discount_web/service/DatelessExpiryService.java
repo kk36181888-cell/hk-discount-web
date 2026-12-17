@@ -2,6 +2,8 @@ package com.discount.discount_web.service;
 
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.repository.DiscountRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,6 +21,7 @@ import java.util.List;
 @Service
 public class DatelessExpiryService {
 
+    private static final Logger log = LoggerFactory.getLogger(DatelessExpiryService.class);
     public static final int MAX_DATELESS_DAYS = 45;
 
     private final DiscountRepository discountRepository;
@@ -37,7 +40,7 @@ public class DatelessExpiryService {
         try {
             runAndLog("啟動檢查");
         } catch (Exception e) {
-            System.out.println("⚠️ 啟動時檢查 45 日無日期優惠失敗: " + e.getMessage());
+            log.warn("啟動時檢查 45 日無日期優惠失敗: {}", e.getMessage());
         }
     }
 
@@ -48,7 +51,7 @@ public class DatelessExpiryService {
     private void runAndLog(String trigger) {
         int moved = demoteNow();
         if (moved > 0) {
-            System.out.println("⏰ [" + trigger + "] 無結束日期滿 " + MAX_DATELESS_DAYS + " 日自動退回待審：" + moved + " 則");
+            log.info("[{}] 無結束日期滿 {} 日自動退回待審：{} 則", trigger, MAX_DATELESS_DAYS, moved);
         }
     }
 

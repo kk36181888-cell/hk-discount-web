@@ -10,7 +10,13 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 @Entity
-@Table(name = "discounts")
+@Table(
+    name = "discounts",
+    indexes = {
+        @Index(name = "idx_discounts_status_end_date", columnList = "status, end_date"),
+        @Index(name = "idx_discounts_category", columnList = "category")
+    }
+)
 public class Discount {
 
     /** 統一以香港時間判斷優惠係咪過期／仲剩幾多日，避免 Render/Supabase (UTC) 慢 8 個鐘。 */

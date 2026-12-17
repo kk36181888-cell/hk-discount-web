@@ -4,6 +4,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -13,6 +14,9 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Value("${daybuy.admin.username}")
+    private String adminUsername;
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         Cookie[] cookies = request.getCookies();
@@ -20,10 +24,13 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
             for (Cookie cookie : cookies) {
                 if ("DAYBUY_ADMIN_TOKEN".equals(cookie.getName())) {
                     try {
-                        jwtUtil.validateTokenAndGetUsername(cookie.getValue());
-                        return true; // Token 合法，放行入 CMS
+                        String subject = jwtUtil.validateTokenAndGetUsername(cookie.getValue());
+                        if (JwtUtil.constantTimeEquals(adminUsername, subject)) {
+                            return true; // Token 合法且帳號仍吻合，放行入 CMS
+                        }
+                        break;
                     } catch (Exception e) {
-                        break; // Token 無效或已過期
+                        break; // Token 無效、已吊銷或已過期
                     }
                 }
             }

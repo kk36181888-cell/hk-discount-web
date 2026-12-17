@@ -6,6 +6,7 @@ import com.discount.discount_web.repository.ContactMessageRepository;
 import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
+import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
 import com.discount.discount_web.service.MerchantGrouping;
 import com.discount.discount_web.service.MerchantNames;
@@ -16,6 +17,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -49,6 +52,8 @@ import java.util.regex.Pattern;
 @Controller
 public class PageController {
 
+    private static final Logger log = LoggerFactory.getLogger(PageController.class);
+
     @Autowired
     private DiscountRepository discountRepository;
 
@@ -66,6 +71,9 @@ public class PageController {
 
     @Autowired
     private SearchService searchService;
+
+    @Autowired
+    private ErrorAlertService errorAlertService;
 
     @Value("${daybuy.admin.username}")
     private String adminUsername;
@@ -289,8 +297,16 @@ public class PageController {
     // 分頁 block 喺 totalPages = 1 時自動隱藏，template 唔使改。
     private static final int ALL_PAGE_SIZE = 1000;
 
+    @Value("${daybuy.page.size:24}")
+    private int pageSize;
+
     private static Pageable allPage() {
         return PageRequest.of(0, ALL_PAGE_SIZE);
+    }
+
+    private Pageable listPage(int page) {
+        int safeSize = Math.max(1, Math.min(pageSize, ALL_PAGE_SIZE));
+        return PageRequest.of(Math.max(0, page), safeSize);
     }
 
     // 🔥 排序參數正規化：只認 latest / hot，其他一律當 latest
@@ -330,7 +346,7 @@ public class PageController {
         }
         keyword = trimmedKeyword;
         sort = normalizeSort(sort);
-        Pageable pageable = allPage();
+        Pageable pageable = listPage(page);
         // 🔍 搜尋改行 SearchService：多欄位＋同義詞＋分類詞，唔再淨係逐字對標題同描述
         model.addAttribute("discountPage", searchService.search(keyword, sort, pageable));
         model.addAttribute("currentUrl", "/search");
@@ -344,7 +360,7 @@ public class PageController {
     @GetMapping("/supermarket")
     public String supermarket(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
         sort = normalizeSort(sort);
-        Pageable pageable = allPage();
+        Pageable pageable = listPage(page);
         model.addAttribute("discountPage", "hot".equals(sort) ? discountRepository.findByCategoryOrderByViewCountDesc("supermarket", pageable) : discountRepository.findByCategoryOrderByIdDesc("supermarket", pageable));
         model.addAttribute("currentUrl", "/supermarket");
         model.addAttribute("searchKeyword", null);
@@ -360,7 +376,7 @@ public class PageController {
     @GetMapping("/dining")
     public String dining(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
         sort = normalizeSort(sort);
-        Pageable pageable = allPage();
+        Pageable pageable = listPage(page);
         model.addAttribute("discountPage", "hot".equals(sort) ? discountRepository.findByCategoryOrderByViewCountDesc("dining", pageable) : discountRepository.findByCategoryOrderByIdDesc("dining", pageable));
         model.addAttribute("currentUrl", "/dining");
         model.addAttribute("searchKeyword", null);
@@ -376,7 +392,7 @@ public class PageController {
     @GetMapping("/warehouse")
     public String warehouse(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
         sort = normalizeSort(sort);
-        Pageable pageable = allPage();
+        Pageable pageable = listPage(page);
         model.addAttribute("discountPage", "hot".equals(sort) ? discountRepository.findByCategoryOrderByViewCountDesc("warehouse", pageable) : discountRepository.findByCategoryOrderByIdDesc("warehouse", pageable));
         model.addAttribute("currentUrl", "/warehouse");
         model.addAttribute("searchKeyword", null);
@@ -392,7 +408,7 @@ public class PageController {
     @GetMapping("/others")
     public String others(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort, Model model) {
         sort = normalizeSort(sort);
-        Pageable pageable = allPage();
+        Pageable pageable = listPage(page);
         model.addAttribute("discountPage", "hot".equals(sort) ? discountRepository.findByCategoryOrderByViewCountDesc("others", pageable) : discountRepository.findByCategoryOrderByIdDesc("others", pageable));
         model.addAttribute("currentUrl", "/others");
         model.addAttribute("searchKeyword", null);
@@ -555,9 +571,10 @@ public class PageController {
         } else {
             matched.sort(Comparator.comparing(Discount::getId).reversed());
         }
-        Pageable pageable = allPage();
-        int end = Math.min(pageable.getPageSize(), matched.size());
-        Page<Discount> result = new PageImpl<>(matched.subList(0, end), pageable, matched.size());
+        Pageable pageable = listPage(page);
+        int start = (int) Math.min(pageable.getOffset(), matched.size());
+        int end = Math.min(start + pageable.getPageSize(), matched.size());
+        Page<Discount> result = new PageImpl<>(matched.subList(start, end), pageable, matched.size());
         model.addAttribute("discountPage", result);
         model.addAttribute("currentUrl", "/merchant/" + canonicalName);
         model.addAttribute("searchKeyword", null);
@@ -580,8 +597,8 @@ public class PageController {
         for (Cookie cookie : cookies) {
             if ("DAYBUY_ADMIN_TOKEN".equals(cookie.getName())) {
                 try {
-                    jwtUtil.validateTokenAndGetUsername(cookie.getValue());
-                    return true;
+                    String subject = jwtUtil.validateTokenAndGetUsername(cookie.getValue());
+                    return JwtUtil.constantTimeEquals(adminUsername, subject);
                 } catch (Exception e) {
                     return false;
                 }
@@ -645,10 +662,12 @@ public class PageController {
         String ip = resolveClientIp(request);
         long now = System.currentTimeMillis();
         if (isLoginLocked(ip, now)) {
-            System.out.println("🛡️ 登入已鎖定（多次失敗），IP: " + ip);
+            log.warn("登入已鎖定（多次失敗），IP: {}", ip);
             return "redirect:/daybuy-hq/login?error=true";
         }
-        if (adminUsername.equals(username) && passwordEncoder.matches(password, encodedAdminPassword)) {
+        boolean usernameMatches = JwtUtil.constantTimeEquals(adminUsername, username);
+        boolean passwordMatches = passwordEncoder.matches(password == null ? "" : password, encodedAdminPassword);
+        if (usernameMatches && passwordMatches) {
             synchronized (loginAttempts) {
                 loginAttempts.remove(ip);
             }
@@ -666,18 +685,31 @@ public class PageController {
             return "redirect:/daybuy-hq";
         }
         if (recordLoginFailure(ip, System.currentTimeMillis())) {
-            System.out.println("🛡️ 登入多次失敗，已鎖定 IP 15 分鐘: " + ip);
+            log.warn("登入多次失敗，已鎖定 IP 15 分鐘: {}", ip);
         }
         return "redirect:/daybuy-hq/login?error=true";
     }
 
     @PostMapping("/daybuy-hq/logout")
-    public String logout(HttpServletResponse response) {
-        Cookie cookie = new Cookie("DAYBUY_ADMIN_TOKEN", null);
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        response.addCookie(cookie);
+    public String logout(HttpServletRequest request, HttpServletResponse response) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie c : cookies) {
+                if ("DAYBUY_ADMIN_TOKEN".equals(c.getName())) {
+                    jwtUtil.revokeToken(c.getValue());
+                    break;
+                }
+            }
+        }
+        boolean isHttps = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+        org.springframework.http.ResponseCookie cleared = org.springframework.http.ResponseCookie.from("DAYBUY_ADMIN_TOKEN", "")
+                .httpOnly(true)
+                .secure(isHttps)
+                .path("/")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, cleared.toString());
         return "redirect:/daybuy-hq/login";
     }
 
@@ -723,7 +755,7 @@ public class PageController {
             // 轉唔到嘅圖會保留原網址，唔會阻住批准。
             int moved = imageRehostService.rehostDiscount(d);
             if (moved > 0) {
-                System.out.println("🖼️ 批准 ID " + id + " 前轉存咗 " + moved + " 張圖入 Cloudinary");
+                log.info("批准 ID {} 前轉存咗 {} 張圖入 Cloudinary", id, moved);
             }
             // 🛡️ 批准時都行一次描述清洗：唔經新增／編輯表單入庫嘅內容（例如 ingest）都唔可以原樣上線
             d.setDescription(sanitizeDescription(d.getDescription()));
@@ -786,7 +818,8 @@ public class PageController {
             // 搞到成條優惠入唔到 (2026-10-23 後台入 OSAMU GOODS 優惠實測中招)。
             // 改為：上載失敗只記低，保留表單填嘅圖片網址繼續存檔，唔好成單死火。
             // (封面若已上載成功先失敗，imageUrl 已 set 好；附加圖未完成就保留原值。)
-            System.out.println("⚠️ Cloudinary 圖片上載失敗，改用表單圖片網址存檔: " + e.getMessage());
+            log.warn("Cloudinary 圖片上載失敗，改用表單圖片網址存檔: {}", e.getMessage());
+            errorAlertService.notifyError("cloudinary-upload", "Cloudinary 圖片上載失敗: " + e.getMessage());
         }
 
         // 🖼️ 斷尾：檔案上載完之後，將表單網址欄入面嘅外部圖（例如 fbcdn）
@@ -848,7 +881,7 @@ public class PageController {
         if (html == null) {
             return null;
         }
-        Safelist customSafelist = Safelist.relaxed().addAttributes(":all", "style", "class");
+        Safelist customSafelist = Safelist.relaxed().addAttributes(":all", "class");
         return Jsoup.clean(html, customSafelist);
     }
 
@@ -893,7 +926,7 @@ public class PageController {
                 images += moved;
             }
         }
-        System.out.println("🖼️ 一鍵轉圖完成：轉咗 " + deals + " 張優惠、" + images + " 張圖入 Cloudinary");
+        log.info("一鍵轉圖完成：轉咗 {} 張優惠、{} 張圖入 Cloudinary", deals, images);
         return "redirect:/daybuy-hq?rehosted=" + deals + "&rehostedImages=" + images;
     }
 

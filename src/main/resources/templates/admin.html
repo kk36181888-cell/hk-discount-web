@@ -210,9 +210,9 @@
                                             <a th:href="@{/daybuy-hq/edit/{id}(id=${item.id})}" class="btn btn-sm btn-outline-primary me-1" title="編輯此優惠">
                                                 <i class="fa-solid fa-pen"></i>
                                             </a>
-                                            <!-- 🗑️ 刪除按鈕 (用 POST 表單防止誤觸) -->
+                                            <!-- 🗑️ 刪除按鈕（兩下確認，唔用原生彈窗確認以免阻住自動化） -->
                                             <form th:action="@{/daybuy-hq/delete/{id}(id=${item.id})}" method="post" class="d-inline">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="刪除">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="刪除" data-two-step-delete>
                                                     <i class="fa-solid fa-trash"></i>
                                                 </button>
                                             </form>
@@ -234,5 +234,29 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            document.querySelectorAll('[data-two-step-delete]').forEach(function (btn) {
+                var originalHtml = btn.innerHTML;
+                var timer = null;
+                btn.addEventListener('click', function (e) {
+                    if (btn.dataset.armed !== 'true') {
+                        e.preventDefault();
+                        btn.dataset.armed = 'true';
+                        btn.classList.remove('btn-outline-danger');
+                        btn.classList.add('btn-danger');
+                        btn.textContent = '確認刪除？';
+                        clearTimeout(timer);
+                        timer = setTimeout(function () {
+                            btn.dataset.armed = 'false';
+                            btn.classList.remove('btn-danger');
+                            btn.classList.add('btn-outline-danger');
+                            btn.innerHTML = originalHtml;
+                        }, 4000);
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

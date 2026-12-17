@@ -34,7 +34,7 @@ public class IngestController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "ingest disabled: INGEST_KEY not configured"));
         }
-        if (!ingestKey.equals(providedKey)) {
+        if (!com.discount.discount_web.security.JwtUtil.constantTimeEquals(ingestKey, providedKey)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "invalid ingest key"));
         }
