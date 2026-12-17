@@ -10,6 +10,7 @@
     <!-- SEO 與社交分享預覽 -->
     <meta name="description" th:content="${pageDescription != null ? pageDescription : 'JetsoBanana - 為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
     <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta name="robots" content="noindex, follow" th:if="${currentUrl == '/search'}">
 
     <meta property="og:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
     <meta property="og:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">

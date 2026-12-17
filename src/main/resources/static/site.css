@@ -251,11 +251,16 @@ body {
 
 .merchant-chips-wrap::before,
 .merchant-chips-wrap::after {
-    content: "";
     position: absolute;
     top: 0;
     bottom: 4px;
-    width: 34px;
+    width: 64px;
+    display: flex;
+    align-items: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--jb-muted);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.18s ease;
@@ -263,13 +268,19 @@ body {
 }
 
 .merchant-chips-wrap::before {
+    content: "‹";
     left: 0;
-    background: linear-gradient(to right, var(--jb-bg) 25%, rgba(247, 247, 245, 0));
+    justify-content: flex-start;
+    padding-left: 4px;
+    background: linear-gradient(to right, var(--jb-bg) 32%, rgba(247, 247, 245, 0.85) 60%, rgba(247, 247, 245, 0));
 }
 
 .merchant-chips-wrap::after {
+    content: "›";
     right: 0;
-    background: linear-gradient(to left, var(--jb-bg) 25%, rgba(247, 247, 245, 0));
+    justify-content: flex-end;
+    padding-right: 4px;
+    background: linear-gradient(to left, var(--jb-bg) 32%, rgba(247, 247, 245, 0.85) 60%, rgba(247, 247, 245, 0));
 }
 
 .merchant-chips-wrap.has-scroll-left::before,
@@ -285,7 +296,7 @@ body {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     padding-bottom: 4px;
-    padding-right: 28px;
+    padding-right: 44px;
 }
 
 .merchant-chips::-webkit-scrollbar {
@@ -409,6 +420,7 @@ body {
 
 .jb-card-text-cover {
     aspect-ratio: 1 / 1;
+    flex-grow: 1;
     background: var(--jb-accent-soft);
     border-bottom: 1px solid #f0e6b8;
     display: flex;
@@ -416,8 +428,12 @@ body {
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 18px;
+    padding: 20px;
     overflow: hidden;
+}
+
+.jb-card-text-cover:last-child {
+    border-bottom: 0;
 }
 
 .jb-card-text-cover .cover-merchant {
@@ -431,7 +447,8 @@ body {
     font-size: 0.98rem;
     font-weight: 700;
     color: var(--jb-ink);
-    line-height: 1.4;
+    line-height: 1.45;
+    margin: 0;
     display: -webkit-box;
     -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
@@ -444,6 +461,11 @@ body {
     flex-direction: column;
     gap: 10px;
     flex-grow: 1;
+}
+
+.jb-card-body-meta-only {
+    padding: 10px 16px 12px;
+    flex-grow: 0;
 }
 
 .jb-card-title {
