@@ -261,20 +261,30 @@ public class PageController {
     }
 
     @GetMapping("/faq")
-    public String faq() { return "faq"; }
+    public String faq(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/faq");
+        return "faq";
+    }
 
     // ==========================================
     // 📄 資訊頁（2026-10-27 新增：私隱政策／關於我們／聯絡我們／著數攻略）
     // ==========================================
     @GetMapping("/privacy")
-    public String privacy() { return "privacy"; }
+    public String privacy(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/privacy");
+        return "privacy";
+    }
 
     @GetMapping("/about")
-    public String about() { return "about"; }
+    public String about(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/about");
+        return "about";
+    }
 
     @GetMapping("/contact")
     public String contact(Model model) {
         model.addAttribute("sent", false);
+        model.addAttribute("canonicalUrl", siteBase() + "/contact");
         return "contact";
     }
 
@@ -286,6 +296,7 @@ public class PageController {
                                 @RequestParam(required = false) String website,
                                 HttpServletRequest request,
                                 Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/contact");
         // 🛡️ 蜜罐欄：正常訪客唔會填 website 呢格，填咗就當機械人，直接當成功但唔儲存。
         // 蜜罐提交唔計入限流，免得 bot 用假提交塞爆同一 IP 嘅額度。
         if (website != null && !website.isBlank()) {
@@ -324,16 +335,28 @@ public class PageController {
     }
 
     @GetMapping("/guides")
-    public String guides() { return "guides"; }
+    public String guides(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides");
+        return "guides";
+    }
 
     @GetMapping("/guides/yuu-stamps")
-    public String guideYuu() { return "guide-yuu"; }
+    public String guideYuu(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/yuu-stamps");
+        return "guide-yuu";
+    }
 
     @GetMapping("/guides/pns-codes")
-    public String guidePns() { return "guide-pns"; }
+    public String guidePns(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/pns-codes");
+        return "guide-pns";
+    }
 
     @GetMapping("/guides/supermarket-tips")
-    public String guideTips() { return "guide-tips"; }
+    public String guideTips(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/supermarket-tips");
+        return "guide-tips";
+    }
 
     // ==========================================
     // 🏪 商戶專頁

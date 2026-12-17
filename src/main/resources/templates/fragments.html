@@ -79,9 +79,14 @@
                 syncScrollFade(strip);
                 strip.addEventListener('scroll', function () { syncScrollFade(strip); }, { passive: true });
             });
-            window.addEventListener('resize', function () {
+            function syncAllStrips() {
                 strips.forEach(syncScrollFade);
-            }, { passive: true });
+            }
+            window.addEventListener('resize', syncAllStrips, { passive: true });
+            window.addEventListener('load', syncAllStrips, { once: true });
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(syncAllStrips);
+            }
 
             var backTopBtn = document.getElementById('jbBackToTop');
             if (backTopBtn) {
@@ -100,16 +105,16 @@
 <th:block th:fragment="dealCard(discount)" xmlns:th="http://www.thymeleaf.org">
     <article class="col">
         <a th:href="@{/discount/{id}(id=${discount.id})}" target="_blank" class="jb-card-link">
-            <div class="jb-deal-card">
-                <div class="jb-card-media" th:if="${discount.imageUrl != null and discount.imageUrl != ''}">
+            <div class="jb-deal-card" th:with="hasImage=${discount.imageUrl != null and discount.imageUrl != ''}">
+                <div class="jb-card-media" th:if="${hasImage}">
                     <img th:src="${discount.imageUrl}" th:alt="${discount.title} + ' 優惠宣傳圖'" loading="lazy" decoding="async">
                 </div>
-                <div class="jb-card-text-cover" th:unless="${discount.imageUrl != null and discount.imageUrl != ''}">
-                    <div class="cover-merchant" th:text="${discount.merchantDisplay}">商戶</div>
-                    <div class="cover-title" th:text="${discount.title}">優惠標題</div>
+                <div class="jb-card-text-cover" th:unless="${hasImage}">
+                    <div class="cover-merchant" th:text="${discount.merchantDisplay != null ? discount.merchantDisplay : '著數優惠'}">商戶</div>
+                    <h3 class="cover-title" th:text="${discount.title}">優惠標題</h3>
                 </div>
-                <div class="jb-card-body">
-                    <h3 class="jb-card-title" th:text="${discount.title}">優惠標題</h3>
+                <div class="jb-card-body" th:if="${hasImage or (grouped != true and discount.merchantDisplay != null) or discount.endDate != null}" th:classappend="${!hasImage} ? ' jb-card-body-meta-only' : ''">
+                    <h3 class="jb-card-title" th:if="${hasImage}" th:text="${discount.title}">優惠標題</h3>
                     <div class="jb-card-meta" th:if="${(grouped != true and discount.merchantDisplay != null) or discount.endDate != null}">
                         <span class="jb-merchant-label" th:if="${grouped != true and discount.merchantDisplay != null}" th:text="${discount.merchantDisplay}">商戶</span>
                         <span class="jb-meta-date" th:if="${discount.endDate != null}">
