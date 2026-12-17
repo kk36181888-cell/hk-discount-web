@@ -31,16 +31,20 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriUtils;
 
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Enumeration;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @Controller
 public class PageController {
@@ -72,6 +76,10 @@ public class PageController {
     @Value("${daybuy.site.base-url:https://jetsobanana.com}")
     private String siteBaseUrl;
 
+    // Render 喺雲端會自動設 RENDER=true 並經 Cloudflare 代理注入 True-Client-IP；本機/其他環境預設唔信任該 header。
+    @Value("${daybuy.security.trust-render-headers:${RENDER:false}}")
+    private boolean trustRenderHeaders;
+
     private String siteBase() {
         return siteBaseUrl.endsWith("/") ? siteBaseUrl.substring(0, siteBaseUrl.length() - 1) : siteBaseUrl;
     }
@@ -96,21 +104,89 @@ public class PageController {
     // 🛡️ 聯絡表單限流：同一 IP 每小時最多 10 次提交，擋洗版式灌水。
     // 正常訪客極少一小時內留超過兩次言，10 次係寬鬆上限；蜜罐已先擋 naive bot，
     // 呢度擋嘅係識避蜜罐但用同一 IP 狂 submit 嘅 flood。
+    private static final int MAX_TRACKED_IPS = 10_000;
     private static final int MAX_CONTACT_PER_HOUR = 10;
     private static final long CONTACT_WINDOW_MS = 3600_000L;
-    private static final Map<String, ArrayDeque<Long>> contactSubmissions = new ConcurrentHashMap<>();
+    private final Map<String, ArrayDeque<Long>> contactSubmissions = new LinkedHashMap<>();
 
-    private static String contactClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+    private static final Pattern IP_LITERAL = Pattern.compile("^[0-9a-fA-F:.%]+$");
+
+    // 🛡️ 只喺請求嚟自本機／內網／CGNAT 反向代理時先讀取代理 header，
+    // 並喺 X-Forwarded-For 由右至左取最近一個非代理 IP，防止訪客偽造最左邊 header 繞過限流。
+    String resolveClientIp(HttpServletRequest request) {
+        String remote = request.getRemoteAddr();
+        if (remote == null || remote.isBlank()) {
+            return "unknown";
         }
-        return request.getRemoteAddr();
+        if (!isTrustedProxy(remote)) {
+            return remote;
+        }
+        if (trustRenderHeaders) {
+            String trueClientIp = request.getHeader("True-Client-IP");
+            if (isValidIpLiteral(trueClientIp)) {
+                return trueClientIp.trim();
+            }
+        }
+        List<String> hops = new ArrayList<>();
+        Enumeration<String> headers = request.getHeaders("X-Forwarded-For");
+        while (headers != null && headers.hasMoreElements()) {
+            String header = headers.nextElement();
+            if (header == null || header.isBlank()) {
+                continue;
+            }
+            for (String part : header.split(",")) {
+                String candidate = part.trim();
+                if (!candidate.isEmpty()) {
+                    hops.add(candidate);
+                }
+            }
+        }
+        if (!hops.isEmpty()) {
+            for (int i = hops.size() - 1; i >= 0; i--) {
+                String hop = hops.get(i);
+                if (!isTrustedProxy(hop)) {
+                    return hop;
+                }
+            }
+            return hops.get(hops.size() - 1);
+        }
+        return remote;
     }
 
-    private static boolean allowContact(String ip) {
+    private static boolean isValidIpLiteral(String value) {
+        return value != null && !value.isBlank() && IP_LITERAL.matcher(value.trim()).matches();
+    }
+
+    private static boolean isTrustedProxy(String ip) {
+        if (!isValidIpLiteral(ip)) {
+            return false;
+        }
+        try {
+            InetAddress addr = InetAddress.getByName(ip.trim());
+            if (addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress()) {
+                return true;
+            }
+            byte[] b = addr.getAddress();
+            if (b.length == 4) {
+                // 100.64.0.0/10 (RFC 6598 CGNAT，常見於雲端內部代理)
+                return (b[0] & 0xFF) == 100 && (b[1] & 0xC0) == 64;
+            }
+            if (b.length == 16) {
+                // fc00::/7 (IPv6 Unique Local)
+                return (b[0] & 0xFE) == 0xFC;
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean allowContact(String ip) {
         long now = System.currentTimeMillis();
         synchronized (contactSubmissions) {
+            if (contactSubmissions.size() >= MAX_TRACKED_IPS && !contactSubmissions.containsKey(ip)) {
+                evictExpiredContacts(now);
+            }
             ArrayDeque<Long> times = contactSubmissions.computeIfAbsent(ip, k -> new ArrayDeque<>());
             while (!times.isEmpty() && now - times.peekFirst() > CONTACT_WINDOW_MS) {
                 times.pollFirst();
@@ -123,7 +199,25 @@ public class PageController {
         }
     }
 
-    // 🛡️ 登入限流：同一 IP 連續 5 次失敗就鎖 15 分鐘，擋持續在線猜密碼
+    private void evictExpiredContacts(long now) {
+        Iterator<Map.Entry<String, ArrayDeque<Long>>> it = contactSubmissions.entrySet().iterator();
+        while (it.hasNext()) {
+            ArrayDeque<Long> times = it.next().getValue();
+            while (!times.isEmpty() && now - times.peekFirst() > CONTACT_WINDOW_MS) {
+                times.pollFirst();
+            }
+            if (times.isEmpty()) {
+                it.remove();
+            }
+        }
+        Iterator<Map.Entry<String, ArrayDeque<Long>>> overflow = contactSubmissions.entrySet().iterator();
+        while (contactSubmissions.size() >= MAX_TRACKED_IPS && overflow.hasNext()) {
+            overflow.next();
+            overflow.remove();
+        }
+    }
+
+    // 🛡️ 登入限流：同一 IP 連續 5 次失敗就鎖 15 分鐘，擋持續在線猜密碼（線程安全＋定期清理）
     private static final int MAX_LOGIN_ATTEMPTS = 5;
     private static final long LOGIN_LOCK_MS = 15 * 60 * 1000L;
     private final Map<String, LoginAttempt> loginAttempts = new ConcurrentHashMap<>();
@@ -131,14 +225,57 @@ public class PageController {
     private static class LoginAttempt {
         int failures = 0;
         long lockUntil = 0;
+        long lastAttemptAt = 0;
     }
 
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+    private boolean isLoginLocked(String ip, long now) {
+        synchronized (loginAttempts) {
+            LoginAttempt attempt = loginAttempts.get(ip);
+            if (attempt == null) {
+                return false;
+            }
+            if (now < attempt.lockUntil) {
+                return true;
+            }
+            if (attempt.lockUntil > 0 && now >= attempt.lockUntil) {
+                loginAttempts.remove(ip);
+            }
+            return false;
         }
-        return request.getRemoteAddr();
+    }
+
+    private boolean recordLoginFailure(String ip, long now) {
+        synchronized (loginAttempts) {
+            if (loginAttempts.size() >= MAX_TRACKED_IPS && !loginAttempts.containsKey(ip)) {
+                evictExpiredLogins(now);
+            }
+            LoginAttempt attempt = loginAttempts.computeIfAbsent(ip, k -> new LoginAttempt());
+            attempt.lastAttemptAt = now;
+            attempt.failures++;
+            if (attempt.failures >= MAX_LOGIN_ATTEMPTS) {
+                attempt.lockUntil = now + LOGIN_LOCK_MS;
+                attempt.failures = 0;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private void evictExpiredLogins(long now) {
+        Iterator<Map.Entry<String, LoginAttempt>> it = loginAttempts.entrySet().iterator();
+        while (it.hasNext()) {
+            LoginAttempt a = it.next().getValue();
+            boolean lockExpired = a.lockUntil > 0 && now >= a.lockUntil;
+            boolean staleFailures = a.lockUntil == 0 && now - a.lastAttemptAt > LOGIN_LOCK_MS;
+            if (lockExpired || staleFailures) {
+                it.remove();
+            }
+        }
+        Iterator<Map.Entry<String, LoginAttempt>> overflow = loginAttempts.entrySet().iterator();
+        while (loginAttempts.size() >= MAX_TRACKED_IPS && overflow.hasNext()) {
+            overflow.next();
+            overflow.remove();
+        }
     }
 
     @PostConstruct
@@ -312,7 +449,7 @@ public class PageController {
             return "contact";
         }
         // 🛡️ 限流：超額就當表單錯誤退回，唔儲存，訪客遲啲再試就得。
-        if (!allowContact(contactClientIp(request))) {
+        if (!allowContact(resolveClientIp(request))) {
             model.addAttribute("sent", false);
             model.addAttribute("error", true);
             model.addAttribute("formName", name);
@@ -435,13 +572,40 @@ public class PageController {
     // ==========================================
     // 📄 詳情頁
     // ==========================================
-    @GetMapping("/discount/{id}")
-    public String discountDetail(@PathVariable Long id, Model model) {
-        discountRepository.incrementViewCount(id);
+    private boolean isAdminRequest(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return false;
+        }
+        for (Cookie cookie : cookies) {
+            if ("DAYBUY_ADMIN_TOKEN".equals(cookie.getName())) {
+                try {
+                    jwtUtil.validateTokenAndGetUsername(cookie.getValue());
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
 
+    @GetMapping("/discount/{id}")
+    public String discountDetail(@PathVariable Long id, HttpServletRequest request, Model model) {
         Discount discount = discountRepository.findById(id).orElse(null);
         if (discount == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "搵唔到呢個優惠");
+        }
+        if (!discount.isPublished()) {
+            if (!isAdminRequest(request)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "搵唔到呢個優惠");
+            }
+            // 管理員預覽待審草稿：先清洗描述再輸出，亦唔計入瀏覽量
+            model.addAttribute("renderedDescription", sanitizeDescription(discount.getDescription()));
+        } else {
+            discountRepository.incrementViewCount(id);
+            discount.setViewCount(discount.getViewCount() + 1);
+            model.addAttribute("renderedDescription", discount.getDescription());
         }
         
         List<String> extraImages = new ArrayList<>();
@@ -478,14 +642,16 @@ public class PageController {
     @PostMapping("/daybuy-hq/doLogin")
     public String doLogin(@RequestParam String username, @RequestParam String password,
                           HttpServletRequest request, HttpServletResponse response) {
-        String ip = clientIp(request);
-        LoginAttempt attempt = loginAttempts.computeIfAbsent(ip, k -> new LoginAttempt());
-        if (System.currentTimeMillis() < attempt.lockUntil) {
+        String ip = resolveClientIp(request);
+        long now = System.currentTimeMillis();
+        if (isLoginLocked(ip, now)) {
             System.out.println("🛡️ 登入已鎖定（多次失敗），IP: " + ip);
             return "redirect:/daybuy-hq/login?error=true";
         }
         if (adminUsername.equals(username) && passwordEncoder.matches(password, encodedAdminPassword)) {
-            loginAttempts.remove(ip);
+            synchronized (loginAttempts) {
+                loginAttempts.remove(ip);
+            }
             String token = jwtUtil.generateToken(username);
             Cookie cookie = new Cookie("DAYBUY_ADMIN_TOKEN", token);
             cookie.setHttpOnly(true);
@@ -499,10 +665,7 @@ public class PageController {
             response.addCookie(cookie);
             return "redirect:/daybuy-hq";
         }
-        attempt.failures++;
-        if (attempt.failures >= MAX_LOGIN_ATTEMPTS) {
-            attempt.lockUntil = System.currentTimeMillis() + LOGIN_LOCK_MS;
-            attempt.failures = 0;
+        if (recordLoginFailure(ip, System.currentTimeMillis())) {
             System.out.println("🛡️ 登入多次失敗，已鎖定 IP 15 分鐘: " + ip);
         }
         return "redirect:/daybuy-hq/login?error=true";
@@ -740,9 +903,4 @@ public class PageController {
         return "redirect:/daybuy-hq"; 
     }
 
-    @PostMapping("/daybuy-hq/delete-all")
-    public String deleteAllDiscounts() {
-        discountRepository.deleteAll();
-        return "redirect:/daybuy-hq"; 
-    }
 }

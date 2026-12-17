@@ -27,9 +27,15 @@ public class IngestService {
     @Autowired
     private WellcomeParser wellcomeParser;
 
+    @Autowired
+    private DatelessExpiryService datelessExpiryService;
+
     public Map<String, Object> runIngest() {
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("ranAt", LocalDateTime.now().toString());
+        summary.put("ranAt", LocalDateTime.now(Discount.HK_ZONE).toString());
+
+        // Render 凌晨休眠時 @Scheduled 可能會錯過 03:30 HKT，每日喚醒入貨時順手補跑一次 45 日無日期下架
+        summary.put("demotedDateless", datelessExpiryService.demoteNow());
 
         List<Map<String, Object>> sources = new ArrayList<>();
         // 2026-10-25 用戶決定：淨係要 Facebook post，網站入貨來源停用（保留 ingestFromWellcome 方法，日後可再開）

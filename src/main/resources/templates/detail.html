@@ -106,7 +106,7 @@
                 </th:block>
 
                 <!-- 正文直接自然呈現，唔再硬加官腔「優惠詳細圖文內容」標題 -->
-                <div class="rich-content mb-4" th:utext="${discount.description}"></div>
+                <div class="rich-content mb-4" th:utext="${renderedDescription != null ? renderedDescription : discount.description}"></div>
 
                 <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
                 <div class="mb-4" th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}">
