@@ -30,7 +30,7 @@ class MerchantGroupingTest {
         // 最新排序：百佳最新一張係 id 3，排先；JHC 變體合併做一組
         assertEquals("百佳", groups.get(0).merchant());
         MerchantGroup jhc = groups.get(1);
-        assertEquals("JHC 真好城", jhc.merchant());
+        assertEquals("JHC 日本城", jhc.merchant());
         assertEquals(2, jhc.totalCount());
         assertEquals(0, jhc.remainingCount());
         assertEquals(8, jhc.totalViews());

@@ -71,7 +71,7 @@ public class DateExtractor {
         if (m.find()) {
             int month = Integer.parseInt(m.group(1));
             int day = Integer.parseInt(m.group(2));
-            LocalDate now = LocalDate.now();
+            LocalDate now = com.discount.discount_web.model.Discount.todayHk();
             LocalDate d = safeDate(now.getYear(), month, day);
             if (d != null && d.isBefore(now.minusDays(60))) {
                 d = safeDate(now.getYear() + 1, month, day);

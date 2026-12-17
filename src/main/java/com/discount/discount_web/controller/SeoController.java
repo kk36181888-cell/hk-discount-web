@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -55,7 +54,7 @@ public class SeoController {
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
 
-        String today = LocalDate.now().toString();
+        String today = Discount.todayHk().toString();
         addUrl(xml, base() + "/", today, "1.0");
         addUrl(xml, base() + "/supermarket", today, "0.9");
         addUrl(xml, base() + "/dining", today, "0.9");
@@ -93,11 +92,19 @@ public class SeoController {
 
     private void addUrl(StringBuilder xml, String loc, String lastmod, String priority) {
         xml.append("  <url>\n");
-        xml.append("    <loc>").append(loc).append("</loc>\n");
+        xml.append("    <loc>").append(escapeXml(loc)).append("</loc>\n");
         if (lastmod != null) {
-            xml.append("    <lastmod>").append(lastmod).append("</lastmod>\n");
+            xml.append("    <lastmod>").append(escapeXml(lastmod)).append("</lastmod>\n");
         }
-        xml.append("    <priority>").append(priority).append("</priority>\n");
+        xml.append("    <priority>").append(escapeXml(priority)).append("</priority>\n");
         xml.append("  </url>\n");
+    }
+
+    private static String escapeXml(String s) {
+        return s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;");
     }
 }

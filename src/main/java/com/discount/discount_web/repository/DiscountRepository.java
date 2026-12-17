@@ -9,23 +9,26 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 public interface DiscountRepository extends JpaRepository<Discount, Long> {
 
-    // 🌐 前台分頁與分類查詢
-    // 📅 2026-10-23 升級：前台自動隱藏已過期優惠 (endDate 已過)；冇填 endDate 嘅照常顯示。
-    // 🤖 同日再升級：前台只顯示已發佈 (status = PUBLISHED 或未填)；待審草稿 (PENDING) 唔出街。
-    //    後台列表 (下面 List 版本) 唔加呢啲條件，管理員要見到晒先可以管理。
-    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.id DESC")
-    Page<Discount> findAllByOrderByIdDesc(Pageable pageable);
+    // 🌐 前台分頁與分類查詢（統一傳入香港時間 today，避免 PostgreSQL/H2 UTC 慢 8 個鐘）
+    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today) ORDER BY d.id DESC")
+    Page<Discount> findAllActiveByOrderByIdDesc(@Param("today") LocalDate today, Pageable pageable);
 
-    @Query("SELECT d FROM Discount d WHERE (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(d.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.id DESC")
-    Page<Discount> findByTitleContainingIgnoreCaseOrderByIdDesc(@Param("keyword") String keyword, Pageable pageable);
+    default Page<Discount> findAllByOrderByIdDesc(Pageable pageable) {
+        return findAllActiveByOrderByIdDesc(Discount.todayHk(), pageable);
+    }
 
-    @Query("SELECT d FROM Discount d WHERE d.category = :category AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.id DESC")
-    Page<Discount> findByCategoryOrderByIdDesc(@Param("category") String category, Pageable pageable);
+    @Query("SELECT d FROM Discount d WHERE d.category = :category AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today) ORDER BY d.id DESC")
+    Page<Discount> findActiveByCategoryOrderByIdDesc(@Param("category") String category, @Param("today") LocalDate today, Pageable pageable);
+
+    default Page<Discount> findByCategoryOrderByIdDesc(String category, Pageable pageable) {
+        return findActiveByCategoryOrderByIdDesc(category, Discount.todayHk(), pageable);
+    }
 
     // 🚀 後台管理列表查詢
     List<Discount> findAllByOrderByIdDesc();
@@ -35,8 +38,12 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     List<Discount> findByStatusOrderByScrapedAtDesc(String status);
     long countByStatus(String status);
 
-    @Query("SELECT COUNT(d) FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE)")
-    long countActivePublished();
+    @Query("SELECT COUNT(d) FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today)")
+    long countActivePublished(@Param("today") LocalDate today);
+
+    default long countActivePublished() {
+        return countActivePublished(Discount.todayHk());
+    }
 
     @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND d.endDate IS NULL AND d.createdAt IS NOT NULL AND d.createdAt < :cutoff")
     List<Discount> findStaleDatelessPublished(@Param("cutoff") LocalDateTime cutoff);
@@ -48,28 +55,33 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     void incrementViewCount(@Param("id") Long id);
 
     // 🔥 最熱排序：瀏覽量高到低，同分就新到舊 (前台已發佈 + 未過期)
-    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.viewCount DESC, d.id DESC")
-    Page<Discount> findAllByOrderByViewCountDesc(Pageable pageable);
+    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today) ORDER BY d.viewCount DESC, d.id DESC")
+    Page<Discount> findAllActiveByOrderByViewCountDesc(@Param("today") LocalDate today, Pageable pageable);
 
-    @Query("SELECT d FROM Discount d WHERE (LOWER(d.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(d.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.viewCount DESC, d.id DESC")
-    Page<Discount> findByTitleContainingIgnoreCaseOrderByViewCountDesc(@Param("keyword") String keyword, Pageable pageable);
+    default Page<Discount> findAllByOrderByViewCountDesc(Pageable pageable) {
+        return findAllActiveByOrderByViewCountDesc(Discount.todayHk(), pageable);
+    }
 
-    @Query("SELECT d FROM Discount d WHERE d.category = :category AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.viewCount DESC, d.id DESC")
-    Page<Discount> findByCategoryOrderByViewCountDesc(@Param("category") String category, Pageable pageable);
+    @Query("SELECT d FROM Discount d WHERE d.category = :category AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today) ORDER BY d.viewCount DESC, d.id DESC")
+    Page<Discount> findActiveByCategoryOrderByViewCountDesc(@Param("category") String category, @Param("today") LocalDate today, Pageable pageable);
 
-    // 🏪 商戶專頁（正規化後）：商戶欄係任何一個已知變體（例如 JHC 或 JHC 真好城），
-    // 或者標題包含 canonical 名／原名 (覆蓋未填商戶欄嘅舊資料；原名嗰段保留舊行為)
-    @Query("SELECT d FROM Discount d WHERE (d.merchant IN :names OR LOWER(d.title) LIKE LOWER(CONCAT('%', :name, '%')) OR LOWER(d.title) LIKE LOWER(CONCAT('%', :rawName, '%'))) AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.id DESC")
-    Page<Discount> findByMerchantInOrTitle(@Param("names") List<String> names, @Param("name") String name, @Param("rawName") String rawName, Pageable pageable);
-
-    @Query("SELECT d FROM Discount d WHERE (d.merchant IN :names OR LOWER(d.title) LIKE LOWER(CONCAT('%', :name, '%')) OR LOWER(d.title) LIKE LOWER(CONCAT('%', :rawName, '%'))) AND (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.viewCount DESC, d.id DESC")
-    Page<Discount> findByMerchantInOrTitleOrderByViewCountDesc(@Param("names") List<String> names, @Param("name") String name, @Param("rawName") String rawName, Pageable pageable);
+    default Page<Discount> findByCategoryOrderByViewCountDesc(String category, Pageable pageable) {
+        return findActiveByCategoryOrderByViewCountDesc(category, Discount.todayHk(), pageable);
+    }
 
     // 🏪 商戶一覽：前台可見嘅全部優惠 (controller 再按商戶歸納計數；量大時改 distinct 查詢)
-    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= CURRENT_DATE) ORDER BY d.id DESC")
-    List<Discount> findAllPublished();
+    @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND (d.endDate IS NULL OR d.endDate >= :today) ORDER BY d.id DESC")
+    List<Discount> findAllPublished(@Param("today") LocalDate today);
+
+    default List<Discount> findAllPublished() {
+        return findAllPublished(Discount.todayHk());
+    }
 
     // 🌟 效能優化核心：由 PostgreSQL 直接隨機抽 3 個其他優惠，唔使 Load 爆 Java RAM
-    @Query(value = "SELECT * FROM discounts WHERE id != :currentId AND (status IS NULL OR status = 'PUBLISHED') AND (end_date IS NULL OR end_date >= CURRENT_DATE) ORDER BY RANDOM() LIMIT 3", nativeQuery = true)
-    List<Discount> findRandomRelatedDiscounts(@Param("currentId") Long currentId);
+    @Query(value = "SELECT * FROM discounts WHERE id != :currentId AND (status IS NULL OR status = 'PUBLISHED') AND (end_date IS NULL OR end_date >= :today) ORDER BY RANDOM() LIMIT 3", nativeQuery = true)
+    List<Discount> findRandomRelatedDiscounts(@Param("currentId") Long currentId, @Param("today") LocalDate today);
+
+    default List<Discount> findRandomRelatedDiscounts(Long currentId) {
+        return findRandomRelatedDiscounts(currentId, Discount.todayHk());
+    }
 }

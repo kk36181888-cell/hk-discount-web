@@ -6,11 +6,19 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "discounts")
 public class Discount {
+
+    /** 統一以香港時間判斷優惠係咪過期／仲剩幾多日，避免 Render/Supabase (UTC) 慢 8 個鐘。 */
+    public static final ZoneId HK_ZONE = ZoneId.of("Asia/Hong_Kong");
+
+    public static LocalDate todayHk() {
+        return LocalDate.now(HK_ZONE);
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -107,14 +115,14 @@ public class Discount {
     // ⏰ 係咪已經過期 (冇結束日期 = 未過期)
     @Transient
     public boolean isExpired() {
-        return endDate != null && endDate.isBefore(LocalDate.now());
+        return endDate != null && endDate.isBefore(todayHk());
     }
 
     // ⏰ 距離結束仲剩幾多日 (今日完 = 0；冇結束日期/已過期 = null)
     @Transient
     public Long getDaysRemaining() {
         if (endDate == null || isExpired()) { return null; }
-        return ChronoUnit.DAYS.between(LocalDate.now(), endDate);
+        return ChronoUnit.DAYS.between(todayHk(), endDate);
     }
 
     public String getCategory() { return category; }
