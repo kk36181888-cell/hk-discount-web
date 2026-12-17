@@ -2,8 +2,10 @@ package com.discount.discount_web.controller;
 
 import com.discount.discount_web.model.ContactMessage;
 import com.discount.discount_web.model.Discount;
+import com.discount.discount_web.model.LoginAttemptRecord;
 import com.discount.discount_web.repository.ContactMessageRepository;
 import com.discount.discount_web.repository.DiscountRepository;
+import com.discount.discount_web.repository.LoginAttemptRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.ErrorAlertService;
@@ -21,6 +23,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -59,6 +63,9 @@ public class PageController {
 
     @Autowired
     private ContactMessageRepository contactMessageRepository;
+
+    @Autowired(required = false)
+    private LoginAttemptRepository loginAttemptRepository;
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -236,23 +243,88 @@ public class PageController {
         long lastAttemptAt = 0;
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void loadLoginAttemptsFromDb() {
+        if (loginAttemptRepository == null) {
+            return;
+        }
+        try {
+            long now = System.currentTimeMillis();
+            List<String> expiredIps = new ArrayList<>();
+            int loaded = 0;
+            synchronized (loginAttempts) {
+                for (LoginAttemptRecord r : loginAttemptRepository.findAll()) {
+                    boolean lockExpired = r.getLockUntil() > 0 && now >= r.getLockUntil();
+                    boolean staleFailures = r.getLockUntil() == 0 && now - r.getLastAttemptAt() > LOGIN_LOCK_MS;
+                    if (lockExpired || staleFailures) {
+                        expiredIps.add(r.getIp());
+                    } else if (loginAttempts.size() < MAX_TRACKED_IPS) {
+                        LoginAttempt a = new LoginAttempt();
+                        a.failures = r.getFailures();
+                        a.lockUntil = r.getLockUntil();
+                        a.lastAttemptAt = r.getLastAttemptAt();
+                        loginAttempts.put(r.getIp(), a);
+                        loaded++;
+                    }
+                }
+            }
+            if (!expiredIps.isEmpty()) {
+                loginAttemptRepository.deleteAllById(expiredIps);
+            }
+            if (loaded > 0) {
+                log.info("已從資料庫載入 {} 筆登入限流紀錄", loaded);
+            }
+        } catch (Exception e) {
+            log.warn("載入登入限流紀錄失敗: {}", e.getMessage());
+        }
+    }
+
+    private void persistLoginAttempt(String ip, LoginAttempt attempt) {
+        if (loginAttemptRepository == null || ip == null || ip.length() > 128) {
+            return;
+        }
+        try {
+            loginAttemptRepository.save(new LoginAttemptRecord(ip, attempt.failures, attempt.lockUntil, attempt.lastAttemptAt));
+        } catch (Exception e) {
+            log.debug("寫入登入限流紀錄失敗: {}", e.getMessage());
+        }
+    }
+
+    private void deletePersistedLoginAttempt(String ip) {
+        if (loginAttemptRepository == null || ip == null || ip.length() > 128) {
+            return;
+        }
+        try {
+            loginAttemptRepository.deleteById(ip);
+        } catch (Exception e) {
+            log.debug("刪除登入限流紀錄失敗: {}", e.getMessage());
+        }
+    }
+
     private boolean isLoginLocked(String ip, long now) {
+        boolean shouldDelete = false;
+        boolean locked = false;
         synchronized (loginAttempts) {
             LoginAttempt attempt = loginAttempts.get(ip);
             if (attempt == null) {
                 return false;
             }
             if (now < attempt.lockUntil) {
-                return true;
-            }
-            if (attempt.lockUntil > 0 && now >= attempt.lockUntil) {
+                locked = true;
+            } else if (attempt.lockUntil > 0 && now >= attempt.lockUntil) {
                 loginAttempts.remove(ip);
+                shouldDelete = true;
             }
-            return false;
         }
+        if (shouldDelete) {
+            deletePersistedLoginAttempt(ip);
+        }
+        return locked;
     }
 
     private boolean recordLoginFailure(String ip, long now) {
+        boolean lockedNow = false;
+        LoginAttempt snapshot = new LoginAttempt();
         synchronized (loginAttempts) {
             if (loginAttempts.size() >= MAX_TRACKED_IPS && !loginAttempts.containsKey(ip)) {
                 evictExpiredLogins(now);
@@ -263,10 +335,14 @@ public class PageController {
             if (attempt.failures >= MAX_LOGIN_ATTEMPTS) {
                 attempt.lockUntil = now + LOGIN_LOCK_MS;
                 attempt.failures = 0;
-                return true;
+                lockedNow = true;
             }
-            return false;
+            snapshot.failures = attempt.failures;
+            snapshot.lockUntil = attempt.lockUntil;
+            snapshot.lastAttemptAt = attempt.lastAttemptAt;
         }
+        persistLoginAttempt(ip, snapshot);
+        return lockedNow;
     }
 
     private void evictExpiredLogins(long now) {
@@ -671,6 +747,7 @@ public class PageController {
             synchronized (loginAttempts) {
                 loginAttempts.remove(ip);
             }
+            deletePersistedLoginAttempt(ip);
             String token = jwtUtil.generateToken(username);
             Cookie cookie = new Cookie("DAYBUY_ADMIN_TOKEN", token);
             cookie.setHttpOnly(true);
