@@ -37,6 +37,25 @@ public class DbColumnFixer implements ApplicationRunner {
         widenVarchar("source_key", 500);
         widenToText("additional_images");
         backfillCreatedAt();
+        normalizeLegacyMerchantAndTitles();
+    }
+
+    private void normalizeLegacyMerchantAndTitles() {
+        try {
+            int titles = jdbcTemplate.update(
+                    "UPDATE discounts SET title = REPLACE(REPLACE(title, 'JHC 真好城', 'JHC 日本城'), 'JHC真好城', 'JHC 日本城') " +
+                    "WHERE title LIKE '%JHC真好城%' OR title LIKE '%JHC 真好城%'");
+            int jhcMerchants = jdbcTemplate.update(
+                    "UPDATE discounts SET merchant = 'JHC 日本城' " +
+                    "WHERE merchant IN ('JHC', 'JHC 真好城', 'JHC真好城', 'JHC日本城', '日本城')");
+            int fortressMerchants = jdbcTemplate.update(
+                    "UPDATE discounts SET merchant = '豐澤' WHERE merchant = '豐澤官方Facebook'");
+            if (titles > 0 || jhcMerchants > 0 || fortressMerchants > 0) {
+                log.info("已正規化舊商戶資料：標題 {} 筆、JHC 商戶 {} 筆、豐澤商戶 {} 筆", titles, jhcMerchants, fortressMerchants);
+            }
+        } catch (Exception e) {
+            log.warn("正規化舊商戶標題/名稱失敗: {}", e.getMessage());
+        }
     }
 
     private void backfillCreatedAt() {
