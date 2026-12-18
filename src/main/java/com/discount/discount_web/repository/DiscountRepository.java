@@ -48,6 +48,16 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     @Query("SELECT d FROM Discount d WHERE (d.status IS NULL OR d.status = 'PUBLISHED') AND d.endDate IS NULL AND d.createdAt IS NOT NULL AND d.createdAt < :cutoff")
     List<Discount> findStaleDatelessPublished(@Param("cutoff") LocalDateTime cutoff);
 
+    // 🧹 後台一鍵清理已過期優惠（統一以香港時間 today 判斷）
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM Discount d WHERE d.endDate IS NOT NULL AND d.endDate < :today")
+    int deleteExpired(@Param("today") LocalDate today);
+
+    default int deleteExpired() {
+        return deleteExpired(Discount.todayHk());
+    }
+
     // ⚡ 極速更新 ViewCount (直接喺 DB 層面 +1)
     @Modifying
     @Transactional
