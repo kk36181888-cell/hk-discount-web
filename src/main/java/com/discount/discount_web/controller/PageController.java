@@ -8,6 +8,7 @@ import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.repository.LoginAttemptRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
+import com.discount.discount_web.service.DateExtractor;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
 import com.discount.discount_web.service.MerchantGrouping;
@@ -36,6 +37,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriUtils;
 
 import java.net.InetAddress;
@@ -793,13 +795,63 @@ public class PageController {
     // ==========================================
     // 🚀 CMS 後台操作 (支援 Cloudinary 上載、編輯、刪除與 XSS 消毒)
     // ==========================================
-    @GetMapping("/daybuy-hq")
-    public String adminPage(Model model) {
-        model.addAttribute("discount", new Discount());
-        model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
+    private static final int ADMIN_PAGE_SIZE = 50;
+
+    private void populateAdminListModel(Model model, String rawFilter, int page) {
+        String filter = rawFilter == null ? "all" : rawFilter.trim().toLowerCase(Locale.ROOT);
+        if (!List.of("all", "active", "pending", "expired", "noimg").contains(filter)) {
+            filter = "all";
+        }
+        List<Discount> all = discountRepository.findAllByOrderByIdDesc();
+        int expiredCount = 0;
+        int noImgCount = 0;
+        List<Discount> filtered = new ArrayList<>();
+        for (Discount d : all) {
+            boolean isExpired = d.isExpired();
+            boolean isPending = "PENDING".equals(d.getStatus());
+            boolean isNoImg = d.getImageUrl() == null || d.getImageUrl().isBlank();
+            if (isExpired) {
+                expiredCount++;
+            }
+            if (isNoImg) {
+                noImgCount++;
+            }
+            boolean match = switch (filter) {
+                case "active" -> !isExpired && d.isPublished();
+                case "pending" -> isPending;
+                case "expired" -> isExpired;
+                case "noimg" -> isNoImg;
+                default -> true;
+            };
+            if (match) {
+                filtered.add(d);
+            }
+        }
+        int totalPages = Math.max(1, (filtered.size() + ADMIN_PAGE_SIZE - 1) / ADMIN_PAGE_SIZE);
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+        int from = safePage * ADMIN_PAGE_SIZE;
+        int to = Math.min(from + ADMIN_PAGE_SIZE, filtered.size());
+
+        model.addAttribute("discounts", filtered.subList(from, to));
+        model.addAttribute("totalCount", all.size());
+        model.addAttribute("filteredCount", filtered.size());
+        model.addAttribute("expiredCount", expiredCount);
+        model.addAttribute("noImgCount", noImgCount);
         model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
         model.addAttribute("messageCount", contactMessageRepository.count());
         model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
+        model.addAttribute("currentFilter", filter);
+        model.addAttribute("currentPage", safePage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("alertEnabled", errorAlertService.isEnabled());
+    }
+
+    @GetMapping("/daybuy-hq")
+    public String adminPage(@RequestParam(defaultValue = "all") String filter,
+                            @RequestParam(defaultValue = "0") int page,
+                            Model model) {
+        model.addAttribute("discount", new Discount());
+        populateAdminListModel(model, filter, page);
         return "admin";
     }
 
@@ -852,16 +904,16 @@ public class PageController {
     }
 
     @GetMapping("/daybuy-hq/edit/{id}")
-    public String editDiscountPage(@PathVariable Long id, Model model) {
+    public String editDiscountPage(@PathVariable Long id,
+                                   @RequestParam(defaultValue = "all") String filter,
+                                   @RequestParam(defaultValue = "0") int page,
+                                   Model model) {
         Discount existingDiscount = discountRepository.findById(id).orElse(null);
         if (existingDiscount == null) {
             return "redirect:/daybuy-hq";
         }
-        model.addAttribute("discount", existingDiscount); 
-        model.addAttribute("discounts", discountRepository.findAllByOrderByIdDesc());
-        model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
-        model.addAttribute("messageCount", contactMessageRepository.count());
-        model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
+        model.addAttribute("discount", existingDiscount);
+        populateAdminListModel(model, filter, page);
         return "admin";
     }
 
@@ -869,7 +921,8 @@ public class PageController {
     public String saveOrUpdateDiscount(
             @ModelAttribute Discount discount,
             @RequestParam(value = "coverImageFile", required = false) MultipartFile coverImageFile,
-            @RequestParam(value = "extraImageFiles", required = false) MultipartFile[] extraImageFiles) {
+            @RequestParam(value = "extraImageFiles", required = false) MultipartFile[] extraImageFiles,
+            RedirectAttributes redirectAttributes) {
 
         try {
             if (coverImageFile != null && !coverImageFile.isEmpty()) {
@@ -904,18 +957,41 @@ public class PageController {
         // 咁之後無論人手定排程入嘅草稿，一出世就已經係永久圖，唔使事後逐批轉。
         imageRehostService.rehostDiscount(discount);
 
-        // 🛡️ 只接受 http／https 圖片同來源連結，擋 javascript: 之類 scheme
-        discount.setImageUrl(onlyHttpUrl(discount.getImageUrl()));
+        // 🛡️ 只接受 http／https 圖片同來源連結，擋 javascript: 及非圖片 Facebook 網頁連結（如 facebook.com/photo/ 或 /reel/）
+        List<String> warnings = new ArrayList<>();
+        String rawCover = discount.getImageUrl();
+        String cleanCover = onlyImageUrl(rawCover);
+        if (rawCover != null && !rawCover.isBlank() && cleanCover == null) {
+            warnings.add("封面網址非直接圖片連結（例如 Facebook 帖文／Reel 網頁），已自動清除，請直接上載圖片。");
+        }
+        discount.setImageUrl(cleanCover);
         discount.setSourceUrl(onlyHttpUrl(discount.getSourceUrl()));
         if (discount.getAdditionalImages() != null && !discount.getAdditionalImages().isBlank()) {
             List<String> keptUrls = new ArrayList<>();
+            int droppedExtras = 0;
             for (String line : discount.getAdditionalImages().split("\n")) {
-                String keptUrl = onlyHttpUrl(line);
+                if (line.isBlank()) {
+                    continue;
+                }
+                String keptUrl = onlyImageUrl(line);
                 if (keptUrl != null) {
                     keptUrls.add(keptUrl);
+                } else {
+                    droppedExtras++;
                 }
             }
+            if (droppedExtras > 0) {
+                warnings.add("額外圖片中有 " + droppedExtras + " 條非直接圖片連結，已自動忽略。");
+            }
             discount.setAdditionalImages(String.join("\n", keptUrls));
+        }
+
+        // 📅 若未填結束日期，嘗試從優惠期文字自動抽取（抽唔到則維持留空）
+        if (discount.getEndDate() == null && discount.getPromoPeriod() != null && !discount.getPromoPeriod().isBlank()) {
+            DateExtractor.Result extracted = DateExtractor.extract(discount.getPromoPeriod());
+            if (extracted.endDate != null) {
+                discount.setEndDate(extracted.endDate);
+            }
         }
 
         discount.setDescription(sanitizeDescription(discount.getDescription()));
@@ -948,8 +1024,37 @@ public class PageController {
         if (discount.getStatus() == null) {
             discount.setStatus("PUBLISHED");
         }
-        
+
+        // ⚠️ 儲存品質提醒（唔阻斷存檔，提醒管理員補圖／去重／補商戶）
+        if (discount.getImageUrl() == null || discount.getImageUrl().isBlank()) {
+            warnings.add("此優惠目前未有封面圖（前台／後台將顯示黃色商戶名框）。");
+        }
+        boolean hasFbcdn = (discount.getImageUrl() != null && discount.getImageUrl().contains("fbcdn.net"))
+                || (discount.getAdditionalImages() != null && discount.getAdditionalImages().contains("fbcdn.net"));
+        if (hasFbcdn) {
+            warnings.add("此優惠仍有 fbcdn.net 圖片連結（轉存 Cloudinary 未成功），日後可能過期失效。");
+        }
+        if (discount.getMerchant() == null || discount.getMerchant().isBlank()) {
+            warnings.add("商戶欄留空，建議補上以便正確歸類商戶專頁。");
+        }
+        if (discount.getTitle() != null && !discount.getTitle().isBlank()) {
+            String normalizedTitle = discount.getTitle().trim().replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+            for (Discount other : discountRepository.findAllPublished()) {
+                if (discount.getId() != null && discount.getId().equals(other.getId())) {
+                    continue;
+                }
+                if (other.getTitle() != null
+                        && other.getTitle().trim().replaceAll("\\s+", "").toLowerCase(Locale.ROOT).equals(normalizedTitle)) {
+                    warnings.add("偵測到與現有公開優惠 #" + other.getId() + " 標題重複，請確認是否需要合併或刪除。");
+                    break;
+                }
+            }
+        }
+
         discountRepository.save(discount);
+        if (!warnings.isEmpty()) {
+            redirectAttributes.addFlashAttribute("saveWarnings", warnings);
+        }
         return "redirect:/daybuy-hq"; 
     }
 
@@ -988,6 +1093,24 @@ public class PageController {
         return null;
     }
 
+    // 🛡️ 圖片網址額外擋走 Facebook 網頁／Reel 連結（佢哋係 HTML 頁唔係圖片檔，貼落 <img> 必爛圖）
+    private String onlyImageUrl(String url) {
+        String u = onlyHttpUrl(url);
+        if (u == null) {
+            return null;
+        }
+        String lower = u.toLowerCase(Locale.ROOT);
+        if (lower.contains("://www.facebook.com/photo")
+                || lower.contains("://facebook.com/photo")
+                || lower.contains("://m.facebook.com/photo")
+                || lower.contains("://www.facebook.com/reel")
+                || lower.contains("://facebook.com/reel")
+                || lower.contains("://m.facebook.com/reel")) {
+            return null;
+        }
+        return u;
+    }
+
     // 🖼️ 一鍵遷移：將所有已存優惠入面仲係外部網址嘅圖一次過轉入 Cloudinary。
     // 已經係 Cloudinary 嘅圖會跳過；轉唔到嘅保留原網址。只改圖片網址，唔改其他欄位。
     // （後台管理員先入到嚟，/daybuy-hq/** 本身已經受管理員登入保護。）
@@ -1005,6 +1128,22 @@ public class PageController {
         }
         log.info("一鍵轉圖完成：轉咗 {} 張優惠、{} 張圖入 Cloudinary", deals, images);
         return "redirect:/daybuy-hq?rehosted=" + deals + "&rehostedImages=" + images;
+    }
+
+    @PostMapping("/daybuy-hq/delete-expired")
+    public String deleteExpiredDiscounts() {
+        int deleted = discountRepository.deleteExpired();
+        log.info("一鍵清理已過期優惠：共刪除 {} 筆", deleted);
+        return "redirect:/daybuy-hq?deletedExpired=" + deleted;
+    }
+
+    @PostMapping("/daybuy-hq/test-alert")
+    public String testAlertWebhook() {
+        if (!errorAlertService.isEnabled()) {
+            return "redirect:/daybuy-hq?alertTested=disabled";
+        }
+        errorAlertService.notifyError("manual-test-" + System.currentTimeMillis(), "後台手動測試：Webhook 連線正常！");
+        return "redirect:/daybuy-hq?alertTested=ok";
     }
 
     @PostMapping("/daybuy-hq/delete/{id}")

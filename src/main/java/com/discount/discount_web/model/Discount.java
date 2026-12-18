@@ -2,6 +2,7 @@ package com.discount.discount_web.model;
 
 import com.discount.discount_web.service.MerchantNames;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
@@ -54,7 +55,7 @@ public class Discount {
     private String additionalImages;
 
     // 🚀 BI 數據收集：瀏覽量
-    @Column(columnDefinition = "integer default 0")
+    @ColumnDefault("0")
     private int viewCount = 0;
 
     // 🤖 自動入貨欄位 (2026-10-23 爬蟲 v1)：狀態 PUBLISHED=公開 / PENDING=待審草稿
@@ -65,7 +66,8 @@ public class Discount {
     //    PENDING 草稿會靜默存成 PUBLISHED（2026-10-28、2026-11-10 226/227 實測中招）。
     //    唔填 initializer，null 先至行得通：新 deal 冇 status 嗰陣由 saveOrUpdateDiscount 預設
     //    PUBLISHED，編輯漏咗嗰陣保留舊值。DB column default 'PUBLISHED' 唔受影響。
-    @Column(columnDefinition = "varchar(20) default 'PUBLISHED'")
+    @Column(length = 20)
+    @ColumnDefault("'PUBLISHED'")
     private String status;
 
     // 來源顯示名 (例：惠康官方網店)；人手入嘅優惠可留空

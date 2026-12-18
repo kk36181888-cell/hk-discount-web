@@ -44,6 +44,25 @@
     </nav>
 
     <div class="container mb-5">
+        <!-- 🔔 操作提示與儲存品質提醒 -->
+        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert" th:if="${param.deletedExpired != null}">
+            <i class="fa-solid fa-broom me-2"></i>已清理 <strong th:text="${param.deletedExpired[0]}">0</strong> 筆已過期優惠。
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <div class="alert alert-info alert-dismissible fade show rounded-3 shadow-sm" role="alert" th:if="${param.alertTested != null}">
+            <i class="fa-solid fa-bell me-2"></i>
+            <span th:if="${param.alertTested[0] == 'ok'}">已發送測試告警訊息到 ALERT_WEBHOOK_URL，請檢查 Discord／Slack 頻道。</span>
+            <span th:unless="${param.alertTested[0] == 'ok'}">尚未設定 ALERT_WEBHOOK_URL 環境變數，告警功能目前停用。</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <div class="alert alert-warning alert-dismissible fade show rounded-3 shadow-sm" role="alert" th:if="${saveWarnings != null and !#lists.isEmpty(saveWarnings)}">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>已儲存，但請留意以下提醒：</div>
+            <ul class="mb-0 ps-3">
+                <li th:each="w : ${saveWarnings}" th:text="${w}"></li>
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
         <div class="row">
             <!-- 左邊：新增 / 編輯優惠表單 -->
             <div class="col-lg-5 mb-4">
@@ -99,14 +118,18 @@
                                 <small class="text-muted">填咗先識計「剩 X 日」同過期自動隱藏；留空嘅公開優惠滿 45 日會自動退回待審。</small>
                             </div>
 
-                            <!-- 🌟 關鍵 2：封面圖片（直接揀檔案 OR 貼網址二選一） -->
+                            <!-- 🌟 關鍵 2：封面圖片（直接揀檔案 OR 貼網址二選一 + 即時預覽） -->
                             <div class="mb-3 p-3 bg-white border border-success rounded-3">
                                 <label class="form-label fw-bold text-success">
                                     <i class="fa-solid fa-cloud-arrow-up me-1"></i>封面圖片：直接揀相上載 (推薦)
                                 </label>
-                                <input type="file" name="coverImageFile" class="form-control mb-2" accept="image/*">
-                                <small class="text-muted d-block mb-1">或者手動貼上圖片網址 (如已揀檔案，系統會自動用上載嘅相)：</small>
-                                <input type="url" class="form-control form-control-sm" th:field="*{imageUrl}" placeholder="https://... (選填)">
+                                <div class="mb-2 text-center" id="coverPreviewWrap" th:classappend="${discount.imageUrl == null or discount.imageUrl == '' ? 'd-none' : ''}">
+                                    <img id="coverPreviewExisting" th:if="${discount.imageUrl != null and discount.imageUrl != ''}" th:src="${discount.imageUrl}" alt="目前封面預覽" class="rounded shadow-sm border bg-light" style="max-width: 100%; max-height: 180px; object-fit: contain;">
+                                    <img id="coverPreviewNew" alt="新封面預覽" class="rounded shadow-sm border bg-light d-none" style="max-width: 100%; max-height: 180px; object-fit: contain;">
+                                </div>
+                                <input type="file" id="coverImageFile" name="coverImageFile" class="form-control mb-2" accept="image/*">
+                                <small class="text-muted d-block mb-1">或者手動貼上圖片網址 (如已揀檔案，系統會自動用上載嘅相；勿貼 Facebook 帖文／Reel 網頁連結)：</small>
+                                <input type="url" id="imageUrl" class="form-control form-control-sm" th:field="*{imageUrl}" placeholder="https://... (選填)">
                             </div>
                             
                             <!-- 🌟 關鍵 3：額外多張單張（支援撳住 Ctrl 一次過揀多張相！） -->
@@ -157,9 +180,19 @@
                     <div class="card-header bg-dark text-white fw-bold fs-5 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <span>
                             <i class="fa-solid fa-list me-2"></i>前台公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
-                            <small class="text-white-50 fw-normal ms-1" th:text="'／全部 ' + ${#lists.size(discounts)}">／全部 0</small>
+                            <small class="text-white-50 fw-normal ms-1" th:text="'／全部 ' + ${totalCount != null ? totalCount : #lists.size(discounts)}">／全部 0</small>
                         </span>
-                        <div class="d-flex gap-2 align-items-center">
+                        <div class="d-flex gap-2 align-items-center flex-wrap">
+                            <form th:action="@{/daybuy-hq/delete-expired}" method="post" class="m-0" th:if="${expiredCount != null and expiredCount > 0}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm fw-bold" data-two-step-delete>
+                                    <i class="fa-solid fa-broom me-1"></i>清理已過期 (<span th:text="${expiredCount}">0</span>)
+                                </button>
+                            </form>
+                            <form th:action="@{/daybuy-hq/test-alert}" method="post" class="m-0" th:if="${alertEnabled}">
+                                <button type="submit" class="btn btn-outline-info btn-sm fw-bold" title="發送測試訊息到 Discord／Slack Webhook">
+                                    <i class="fa-solid fa-bell me-1"></i>測試告警
+                                </button>
+                            </form>
                             <a href="/daybuy-hq/messages" class="btn btn-outline-light btn-sm fw-bold">
                                 <i class="fa-solid fa-envelope me-1"></i>訪客留言
                                 <span class="badge bg-info text-dark" th:if="${messageCount != null and messageCount > 0}" th:text="${messageCount}">0</span>
@@ -169,6 +202,29 @@
                                 <span class="badge bg-danger" th:if="${pendingCount != null and pendingCount > 0}" th:text="${pendingCount}">0</span>
                             </a>
                         </div>
+                    </div>
+                    <!-- 🔎 狀態篩選列 -->
+                    <div class="px-3 py-2 bg-white border-bottom d-flex gap-1 flex-wrap align-items-center">
+                        <a th:href="@{/daybuy-hq(filter='all')}" class="btn btn-sm rounded-pill"
+                           th:classappend="${currentFilter == null or currentFilter == 'all' ? 'btn-dark fw-bold' : 'btn-outline-secondary'}">
+                            全部 (<span th:text="${totalCount != null ? totalCount : #lists.size(discounts)}">0</span>)
+                        </a>
+                        <a th:href="@{/daybuy-hq(filter='active')}" class="btn btn-sm rounded-pill"
+                           th:classappend="${currentFilter == 'active' ? 'btn-success fw-bold' : 'btn-outline-success'}">
+                            公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
+                        </a>
+                        <a th:href="@{/daybuy-hq(filter='pending')}" class="btn btn-sm rounded-pill"
+                           th:classappend="${currentFilter == 'pending' ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'}">
+                            待審 (<span th:text="${pendingCount != null ? pendingCount : 0}">0</span>)
+                        </a>
+                        <a th:href="@{/daybuy-hq(filter='expired')}" class="btn btn-sm rounded-pill"
+                           th:classappend="${currentFilter == 'expired' ? 'btn-danger fw-bold' : 'btn-outline-danger'}">
+                            已過期 (<span th:text="${expiredCount != null ? expiredCount : 0}">0</span>)
+                        </a>
+                        <a th:href="@{/daybuy-hq(filter='noimg')}" class="btn btn-sm rounded-pill"
+                           th:classappend="${currentFilter == 'noimg' ? 'btn-primary fw-bold' : 'btn-outline-primary'}">
+                            無封面圖 (<span th:text="${noImgCount != null ? noImgCount : 0}">0</span>)
+                        </a>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -199,6 +255,8 @@
                                             <span class="badge bg-danger ms-1" th:if="${item.expired}">已過期（前台已隱藏）</span>
                                             <span class="badge bg-warning text-dark ms-1" th:if="${item.status == 'PENDING'}">待審</span>
                                             <span class="badge bg-success ms-1" th:if="${!item.expired and (item.status == null or item.status == 'PUBLISHED')}">公開中</span>
+                                            <small class="text-muted d-block mt-1" th:if="${item.createdAt != null}" style="font-size: 0.72rem;"
+                                                   th:text="'建立：' + ${#temporals.format(item.createdAt, 'yyyy-MM-dd HH:mm')}"></small>
                                         </td>
                                         <td>
                                             <span class="badge bg-warning text-dark rounded-pill">
@@ -226,6 +284,18 @@
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <!-- 📄 分頁列 -->
+                        <div class="px-3 py-2 bg-light border-top d-flex justify-content-between align-items-center" th:if="${totalPages != null and totalPages > 1}">
+                            <small class="text-muted" th:text="'第 ' + (${currentPage} + 1) + ' / ' + ${totalPages} + ' 頁（共 ' + ${filteredCount} + ' 筆）'"></small>
+                            <div class="btn-group btn-group-sm">
+                                <a class="btn btn-outline-secondary"
+                                   th:classappend="${currentPage <= 0 ? 'disabled' : ''}"
+                                   th:href="@{/daybuy-hq(filter=${currentFilter}, page=${currentPage - 1})}">上一頁</a>
+                                <a class="btn btn-outline-secondary"
+                                   th:classappend="${currentPage + 1 >= totalPages ? 'disabled' : ''}"
+                                   th:href="@{/daybuy-hq(filter=${currentFilter}, page=${currentPage + 1})}">下一頁</a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -256,6 +326,56 @@
                     }
                 });
             });
+
+            // 🖼️ 封面即時預覽（揀檔案或貼 http/https 網址時更新，避免空 src 屬性）
+            var wrap = document.getElementById('coverPreviewWrap');
+            var existingImg = document.getElementById('coverPreviewExisting');
+            var newImg = document.getElementById('coverPreviewNew');
+            var fileInput = document.getElementById('coverImageFile');
+            var urlInput = document.getElementById('imageUrl');
+            var objectUrl = null;
+            function showPreview(src) {
+                if (!wrap || !newImg) return;
+                if (src) {
+                    newImg.setAttribute('src', src);
+                    newImg.classList.remove('d-none');
+                    if (existingImg) existingImg.classList.add('d-none');
+                    wrap.classList.remove('d-none');
+                } else {
+                    newImg.removeAttribute('src');
+                    newImg.classList.add('d-none');
+                    if (existingImg && existingImg.getAttribute('src')) {
+                        existingImg.classList.remove('d-none');
+                        wrap.classList.remove('d-none');
+                    } else {
+                        wrap.classList.add('d-none');
+                    }
+                }
+            }
+            if (fileInput) {
+                fileInput.addEventListener('change', function () {
+                    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+                    var f = fileInput.files && fileInput.files[0];
+                    if (f) {
+                        objectUrl = URL.createObjectURL(f);
+                        showPreview(objectUrl);
+                    } else {
+                        showPreview(null);
+                    }
+                });
+            }
+            if (urlInput) {
+                urlInput.addEventListener('input', function () {
+                    if (fileInput && fileInput.files && fileInput.files.length > 0) return;
+                    var v = (urlInput.value || '').trim();
+                    if (/^https?:\/\//i.test(v)) {
+                        showPreview(v);
+                    } else if (!v) {
+                        if (existingImg) existingImg.classList.add('d-none');
+                        showPreview(null);
+                    }
+                });
+            }
         })();
     </script>
 </body>
