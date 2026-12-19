@@ -1,4 +1,16 @@
-<!-- 共用 fragments：頁首、主導航、頁尾、優惠卡片（全站統一設計系統） -->
+<!-- 共用 fragments：頁首、主導航、頁尾、優惠卡片、GA4 流量統計（全站統一設計系統） -->
+<th:block th:fragment="analytics" xmlns:th="http://www.thymeleaf.org">
+    <th:block th:if="${gaMeasurementId != null and !gaMeasurementId.isEmpty()}">
+        <script async th:src="'https://www.googletagmanager.com/gtag/js?id=' + ${gaMeasurementId}"></script>
+        <script th:inline="javascript">
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', /*[[${gaMeasurementId}]]*/ '');
+        </script>
+    </th:block>
+</th:block>
+
 <th:block th:fragment="siteHeader(searchKeyword)" xmlns:th="http://www.thymeleaf.org">
     <header class="jb-header">
         <div class="container jb-header-inner d-flex flex-wrap align-items-center justify-content-between">
