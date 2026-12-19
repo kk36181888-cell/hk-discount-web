@@ -54,6 +54,39 @@ public class SearchService {
         SYNONYMS.put("下午茶", List.of("下午茶", "茶市"));
         SYNONYMS.put("晚餐", List.of("晚餐", "晚市"));
         SYNONYMS.put("汽水", List.of("汽水", "可樂", "梳打", "soda"));
+        SYNONYMS.put("買一送一", List.of("買一送一", "買1送1", "bogo"));
+        SYNONYMS.put("買1送1", List.of("買一送一", "買1送1", "bogo"));
+        SYNONYMS.put("買二送一", List.of("買二送一", "買2送1"));
+        SYNONYMS.put("買2送1", List.of("買二送一", "買2送1"));
+        SYNONYMS.put("m記", List.of("麥當勞", "mcdonald"));
+        SYNONYMS.put("mcdonald", List.of("麥當勞", "mcdonald"));
+        SYNONYMS.put("mcdonalds", List.of("麥當勞", "mcdonald"));
+        SYNONYMS.put("麥當勞", List.of("麥當勞", "mcdonald"));
+        SYNONYMS.put("pns", List.of("百佳", "parknshop", "pns"));
+        SYNONYMS.put("parknshop", List.of("百佳", "parknshop", "pns"));
+        SYNONYMS.put("百佳", List.of("百佳", "parknshop", "pns"));
+        SYNONYMS.put("wellcome", List.of("惠康", "wellcome"));
+        SYNONYMS.put("惠康", List.of("惠康", "wellcome"));
+        SYNONYMS.put("kfc", List.of("kfc", "肯德基"));
+        SYNONYMS.put("肯德基", List.of("kfc", "肯德基"));
+        SYNONYMS.put("ok", List.of("ok便利店", "circle k"));
+        SYNONYMS.put("ok便利店", List.of("ok便利店", "circle k"));
+        SYNONYMS.put("circlek", List.of("ok便利店", "circle k"));
+        SYNONYMS.put("circle", List.of("ok便利店", "circle k"));
+        SYNONYMS.put("ikea", List.of("宜家", "ikea"));
+        SYNONYMS.put("宜家", List.of("宜家", "ikea"));
+        SYNONYMS.put("7仔", List.of("7-eleven", "7-11"));
+        SYNONYMS.put("7-11", List.of("7-eleven", "7-11"));
+        SYNONYMS.put("7-eleven", List.of("7-eleven", "7-11"));
+        SYNONYMS.put("fortress", List.of("豐澤", "fortress"));
+        SYNONYMS.put("pricerite", List.of("實惠", "pricerite"));
+        SYNONYMS.put("watsons", List.of("屈臣氏", "watsons"));
+        SYNONYMS.put("mannings", List.of("萬寧", "mannings"));
+        SYNONYMS.put("jhc", List.of("jhc", "日本城"));
+        SYNONYMS.put("日本城", List.of("jhc", "日本城"));
+        SYNONYMS.put("pizza", List.of("必勝客", "pizza", "披薩"));
+        SYNONYMS.put("fairwood", List.of("大快活", "fairwood"));
+        SYNONYMS.put("decathlon", List.of("迪卡儂", "decathlon"));
 
         CATEGORY_WORDS.put("餐飲", "dining");
         CATEGORY_WORDS.put("飲食", "dining");
@@ -68,14 +101,23 @@ public class SearchService {
 
     public Page<Discount> search(String keyword, String sort, Pageable pageable) {
         String q = keyword == null ? "" : keyword.trim().toLowerCase();
-        List<String> terms = new ArrayList<>();
-        terms.add(q);
-        terms.addAll(SYNONYMS.getOrDefault(q, List.of()));
-        String categoryCode = CATEGORY_WORDS.get(q);
+        String[] rawTokens = q.isEmpty() ? new String[0] : q.split("\\s+");
+        List<List<String>> tokenTermGroups = new ArrayList<>();
+        List<String> tokenCategories = new ArrayList<>();
+        for (String tok : rawTokens) {
+            if (tok.isEmpty()) {
+                continue;
+            }
+            List<String> terms = new ArrayList<>();
+            terms.add(tok);
+            terms.addAll(SYNONYMS.getOrDefault(tok, List.of()));
+            tokenTermGroups.add(terms);
+            tokenCategories.add(CATEGORY_WORDS.get(tok));
+        }
 
         List<Discount> matched = new ArrayList<>();
         for (Discount d : discountRepository.findAllPublished()) {
-            if (matches(d, terms, categoryCode)) {
+            if (matchesAll(d, tokenTermGroups, tokenCategories)) {
                 matched.add(d);
             }
         }
@@ -93,18 +135,33 @@ public class SearchService {
         return new PageImpl<>(matched.subList(start, end), pageable, total);
     }
 
-    private boolean matches(Discount d, List<String> terms, String categoryCode) {
-        if (categoryCode != null && categoryCode.equals(d.getCategory())) {
-            return true;
+    private boolean matchesAll(Discount d, List<List<String>> tokenTermGroups, List<String> tokenCategories) {
+        if (tokenTermGroups.isEmpty()) {
+            return false;
         }
-        String plainDesc = d.getDescription() == null ? null : org.jsoup.Jsoup.parse(d.getDescription()).text();
-        String haystack = joinLower(d.getTitle(), plainDesc, d.getMerchant(), d.getTerms(), d.getSourceName());
-        for (String term : terms) {
-            if (!term.isEmpty() && haystack.contains(term)) {
-                return true;
+        String rawDesc = d.getDescription();
+        String plainDesc = (rawDesc == null || rawDesc.indexOf('<') < 0)
+                ? rawDesc
+                : org.jsoup.Jsoup.parse(rawDesc).text();
+        String haystack = joinLower(d.getTitle(), plainDesc, d.getMerchant(), d.getMerchantDisplay(), d.getTerms(), d.getSourceName());
+
+        for (int i = 0; i < tokenTermGroups.size(); i++) {
+            String cat = tokenCategories.get(i);
+            if (cat != null && cat.equals(d.getCategory())) {
+                continue;
+            }
+            boolean tokenMatched = false;
+            for (String term : tokenTermGroups.get(i)) {
+                if (!term.isEmpty() && haystack.contains(term)) {
+                    tokenMatched = true;
+                    break;
+                }
+            }
+            if (!tokenMatched) {
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
     private String joinLower(String... parts) {

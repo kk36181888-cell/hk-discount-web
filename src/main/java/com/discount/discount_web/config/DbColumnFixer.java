@@ -50,8 +50,13 @@ public class DbColumnFixer implements ApplicationRunner {
                     "WHERE merchant IN ('JHC', 'JHC 真好城', 'JHC真好城', 'JHC日本城', '日本城')");
             int fortressMerchants = jdbcTemplate.update(
                     "UPDATE discounts SET merchant = '豐澤' WHERE merchant = '豐澤官方Facebook'");
-            if (titles > 0 || jhcMerchants > 0 || fortressMerchants > 0) {
-                log.info("已正規化舊商戶資料：標題 {} 筆、JHC 商戶 {} 筆、豐澤商戶 {} 筆", titles, jhcMerchants, fortressMerchants);
+            int circleKMerchants = jdbcTemplate.update(
+                    "UPDATE discounts SET merchant = 'OK便利店' WHERE merchant IN ('Circle K', 'Circle K Hong Kong')");
+            int pnsMerchants = jdbcTemplate.update(
+                    "UPDATE discounts SET merchant = '百佳' WHERE merchant IN ('香港百佳超級市場', 'PARKnSHOP', '百佳 PARKnSHOP', '百佳 ParknShop')");
+            if (titles > 0 || jhcMerchants > 0 || fortressMerchants > 0 || circleKMerchants > 0 || pnsMerchants > 0) {
+                log.info("已正規化舊商戶資料：標題 {} 筆、JHC {} 筆、豐澤 {} 筆、OK便利店 {} 筆、百佳 {} 筆",
+                        titles, jhcMerchants, fortressMerchants, circleKMerchants, pnsMerchants);
             }
         } catch (Exception e) {
             log.warn("正規化舊商戶標題/名稱失敗: {}", e.getMessage());

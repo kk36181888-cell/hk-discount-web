@@ -76,7 +76,7 @@ public class IngestService {
                 d.setSourceName(deal.sourceName);
                 d.setSourceUrl(deal.sourceUrl);
                 d.setSourceKey(deal.sourceKey);
-                d.setScrapedAt(LocalDateTime.now());
+                d.setScrapedAt(LocalDateTime.now(Discount.HK_ZONE));
                 d.setEndDate(dateResult.endDate);
                 d.setPromoPeriod(dateResult.periodText != null ? dateResult.periodText : "詳見官方活動頁");
                 d.setDescription(buildDescription(deal));

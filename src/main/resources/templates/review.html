@@ -35,24 +35,27 @@
                         <span class="badge bg-warning text-dark">待審</span>
                         <span class="badge bg-secondary" th:text="${item.category}"></span>
                         <span class="badge bg-info text-dark" th:if="${item.sourceName != null}" th:text="${item.sourceName}"></span>
+                        <span class="badge bg-danger" th:if="${item.merchant == null or item.merchant.isBlank()}">缺商戶</span>
+                        <span class="badge bg-danger" th:if="${(item.imageUrl != null and item.imageUrl.contains('fbcdn.net')) or (item.additionalImages != null and item.additionalImages.contains('fbcdn.net'))}">含 fbcdn 連結</span>
                     </div>
                     <div class="text-muted mt-2">
                         <i class="fa-regular fa-clock me-1"></i><span th:text="${item.promoPeriod}"></span>
                         <span class="ms-2" th:if="${item.endDate != null}">📅 結束：<span th:text="${#temporals.format(item.endDate, 'dd/MM/yyyy')}"></span></span>
                         <span class="ms-2 text-danger fw-bold" th:if="${item.endDate == null}">⚠️ 未抽到結束日期，批准前請編輯補上</span>
                     </div>
-                    <div class="text-muted small mt-1" th:if="${item.scrapedAt != null}">
-                        抓取時間：<span th:text="${#temporals.format(item.scrapedAt, 'yyyy-MM-dd HH:mm')}"></span>
-                        <a th:if="${item.sourceUrl != null}" th:href="${item.sourceUrl}" target="_blank" class="ms-2">官方來源頁 ↗</a>
+                    <div class="text-muted small mt-1" th:if="${item.scrapedAt != null or item.sourceUrl != null}">
+                        <span th:if="${item.scrapedAt != null}">抓取時間：<span th:text="${#temporals.format(item.scrapedAt, 'yyyy-MM-dd HH:mm')}"></span></span>
+                        <a th:if="${item.sourceUrl != null}" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer" class="ms-2">官方來源頁 ↗</a>
                     </div>
                 </div>
                 <div class="d-flex flex-column gap-2" style="min-width: 120px;">
+                    <a th:href="@{/discount/{id}(id=${item.id})}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm fw-bold"><i class="fa-solid fa-eye me-1"></i>預覽詳情</a>
                     <a th:href="@{/daybuy-hq/edit/{id}(id=${item.id})}" class="btn btn-primary fw-bold"><i class="fa-solid fa-pen me-1"></i>編輯核實</a>
                     <form th:action="@{/daybuy-hq/review/approve/{id}(id=${item.id})}" method="post">
                         <button type="submit" class="btn btn-outline-success btn-sm fw-bold w-100"><i class="fa-solid fa-check me-1"></i>直接批准</button>
                     </form>
                     <form th:action="@{/daybuy-hq/review/reject/{id}(id=${item.id})}" method="post" class="mt-3 pt-2 border-top">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-bold w-100"><i class="fa-solid fa-xmark me-1"></i>拒絕刪除</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm fw-bold w-100" data-two-step-delete><i class="fa-solid fa-xmark me-1"></i>拒絕刪除</button>
                     </form>
                 </div>
             </div>
@@ -62,5 +65,29 @@
     <footer class="bg-dark text-white text-center py-3 mt-auto">
         <small>JetsoBanana 後台 — 自動入貨待審區</small>
     </footer>
+    <script>
+        (function () {
+            document.querySelectorAll('[data-two-step-delete]').forEach(function (btn) {
+                var originalHtml = btn.innerHTML;
+                var timer = null;
+                btn.addEventListener('click', function (e) {
+                    if (btn.dataset.armed !== 'true') {
+                        e.preventDefault();
+                        btn.dataset.armed = 'true';
+                        btn.classList.remove('btn-outline-danger');
+                        btn.classList.add('btn-danger');
+                        btn.textContent = '確認刪除？';
+                        clearTimeout(timer);
+                        timer = setTimeout(function () {
+                            btn.dataset.armed = 'false';
+                            btn.classList.remove('btn-danger');
+                            btn.classList.add('btn-outline-danger');
+                            btn.innerHTML = originalHtml;
+                        }, 4000);
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

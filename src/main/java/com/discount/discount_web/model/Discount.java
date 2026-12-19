@@ -97,7 +97,7 @@ public class Discount {
     @PrePersist
     void ensureCreatedAt() {
         if (this.createdAt == null) {
-            this.createdAt = this.scrapedAt != null ? this.scrapedAt : LocalDateTime.now();
+            this.createdAt = this.scrapedAt != null ? this.scrapedAt : LocalDateTime.now(HK_ZONE);
         }
     }
 
@@ -172,9 +172,47 @@ public class Discount {
             if (title.contains("屈臣氏")) { return "屈臣氏"; }
             if (title.contains("AEON")) { return "AEON"; }
             if (title.contains("Donki") || title.contains("驚安")) { return "Don Don Donki"; }
+            if (title.contains("麥當勞") || title.contains("McDonald")) { return "麥當勞"; }
+            if (title.contains("KFC") || title.contains("肯德基")) { return "KFC"; }
+            if (title.contains("大家樂")) { return "大家樂"; }
+            if (title.contains("大快活")) { return "大快活"; }
+            if (title.contains("必勝客") || title.contains("Pizza Hut")) { return "必勝客"; }
+            if (title.contains("優品360")) { return "優品360"; }
+            if (title.contains("OK便利店") || title.contains("Circle K")) { return "OK便利店"; }
+            if (title.contains("7-Eleven") || title.contains("7-11")) { return "7-Eleven"; }
+            if (title.contains("豐澤") || title.contains("Fortress")) { return "豐澤"; }
+            if (title.contains("實惠") || title.contains("Pricerite")) { return "實惠"; }
+            if (title.contains("宜家") || title.contains("IKEA")) { return "宜家"; }
+            if (title.contains("JHC") || title.contains("日本城")) { return "JHC 日本城"; }
+            if (title.contains("迪卡儂") || title.contains("Decathlon")) { return "迪卡儂"; }
         }
         if (sourceName != null && !sourceName.trim().isEmpty()) { return MerchantNames.canonical(sourceName.trim()); }
         return null;
+    }
+
+    // 🖼️ Cloudinary 自動 WebP／壓縮尺寸轉換（非 Cloudinary 網址原樣返回，避免破壞外部連結或測試）
+    public static String optimizeCloudinaryUrl(String url, String transform) {
+        if (url == null || url.isBlank() || transform == null || transform.isBlank()) {
+            return url;
+        }
+        String trimmed = url.trim();
+        if (!trimmed.contains("res.cloudinary.com") || !trimmed.contains("/image/upload/")) {
+            return trimmed;
+        }
+        if (trimmed.contains("/image/upload/f_auto")) {
+            return trimmed;
+        }
+        return trimmed.replaceFirst("/image/upload/", "/image/upload/" + transform + "/");
+    }
+
+    @Transient
+    public String getCardImageUrl() {
+        return optimizeCloudinaryUrl(this.imageUrl, "f_auto,q_auto,w_600,c_limit");
+    }
+
+    @Transient
+    public String getDetailImageUrl() {
+        return optimizeCloudinaryUrl(this.imageUrl, "f_auto,q_auto,w_1200,c_limit");
     }
 
     public String getSourceKey() { return sourceKey; }

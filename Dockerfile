@@ -2,17 +2,21 @@
 FROM maven:3.9.6-eclipse-temurin-21 AS build
 WORKDIR /app
 
-# 複製所有檔案
-COPY . .
+# 先複製依賴設定與 Maven Wrapper，充分利用 Docker layer 快取加速部署
+COPY pom.xml mvnw ./
+COPY .mvn .mvn
+RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
 
-# 給予執行權限並打包
-RUN chmod +x mvnw
-RUN ./mvnw clean package -DskipTests
+# 再複製原始碼並打包
+COPY src src
+RUN ./mvnw package -DskipTests -B
 
-# 執行階段
+# 執行階段（改用非 root 用戶運行提升容器安全）
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /app/target/discount-web-0.0.1-SNAPSHOT.jar app.jar
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+COPY --from=build --chown=appuser:appgroup /app/target/discount-web-0.0.1-SNAPSHOT.jar app.jar
+USER appuser
 
 EXPOSE 8080
 CMD ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=70.0", "-XX:TieredStopAtLevel=1", "-jar", "app.jar"]

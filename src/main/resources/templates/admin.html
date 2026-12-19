@@ -203,28 +203,36 @@
                             </a>
                         </div>
                     </div>
-                    <!-- 🔎 狀態篩選列 -->
-                    <div class="px-3 py-2 bg-white border-bottom d-flex gap-1 flex-wrap align-items-center">
-                        <a th:href="@{/daybuy-hq(filter='all')}" class="btn btn-sm rounded-pill"
-                           th:classappend="${currentFilter == null or currentFilter == 'all' ? 'btn-dark fw-bold' : 'btn-outline-secondary'}">
-                            全部 (<span th:text="${totalCount != null ? totalCount : #lists.size(discounts)}">0</span>)
-                        </a>
-                        <a th:href="@{/daybuy-hq(filter='active')}" class="btn btn-sm rounded-pill"
-                           th:classappend="${currentFilter == 'active' ? 'btn-success fw-bold' : 'btn-outline-success'}">
-                            公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
-                        </a>
-                        <a th:href="@{/daybuy-hq(filter='pending')}" class="btn btn-sm rounded-pill"
-                           th:classappend="${currentFilter == 'pending' ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'}">
-                            待審 (<span th:text="${pendingCount != null ? pendingCount : 0}">0</span>)
-                        </a>
-                        <a th:href="@{/daybuy-hq(filter='expired')}" class="btn btn-sm rounded-pill"
-                           th:classappend="${currentFilter == 'expired' ? 'btn-danger fw-bold' : 'btn-outline-danger'}">
-                            已過期 (<span th:text="${expiredCount != null ? expiredCount : 0}">0</span>)
-                        </a>
-                        <a th:href="@{/daybuy-hq(filter='noimg')}" class="btn btn-sm rounded-pill"
-                           th:classappend="${currentFilter == 'noimg' ? 'btn-primary fw-bold' : 'btn-outline-primary'}">
-                            無封面圖 (<span th:text="${noImgCount != null ? noImgCount : 0}">0</span>)
-                        </a>
+                    <!-- 🔎 狀態篩選列與快速搜尋 -->
+                    <div class="px-3 py-2 bg-white border-bottom d-flex gap-1 flex-wrap align-items-center justify-content-between">
+                        <div class="d-flex gap-1 flex-wrap align-items-center">
+                            <a th:href="@{/daybuy-hq(filter='all', q=${searchQ})}" class="btn btn-sm rounded-pill"
+                               th:classappend="${currentFilter == null or currentFilter == 'all' ? 'btn-dark fw-bold' : 'btn-outline-secondary'}">
+                                全部 (<span th:text="${totalCount != null ? totalCount : #lists.size(discounts)}">0</span>)
+                            </a>
+                            <a th:href="@{/daybuy-hq(filter='active', q=${searchQ})}" class="btn btn-sm rounded-pill"
+                               th:classappend="${currentFilter == 'active' ? 'btn-success fw-bold' : 'btn-outline-success'}">
+                                公開中 (<span th:text="${activePublishedCount != null ? activePublishedCount : 0}">0</span>)
+                            </a>
+                            <a th:href="@{/daybuy-hq(filter='pending', q=${searchQ})}" class="btn btn-sm rounded-pill"
+                               th:classappend="${currentFilter == 'pending' ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'}">
+                                待審 (<span th:text="${pendingCount != null ? pendingCount : 0}">0</span>)
+                            </a>
+                            <a th:href="@{/daybuy-hq(filter='expired', q=${searchQ})}" class="btn btn-sm rounded-pill"
+                               th:classappend="${currentFilter == 'expired' ? 'btn-danger fw-bold' : 'btn-outline-danger'}">
+                                已過期 (<span th:text="${expiredCount != null ? expiredCount : 0}">0</span>)
+                            </a>
+                            <a th:href="@{/daybuy-hq(filter='noimg', q=${searchQ})}" class="btn btn-sm rounded-pill"
+                               th:classappend="${currentFilter == 'noimg' ? 'btn-primary fw-bold' : 'btn-outline-primary'}">
+                                無封面圖 (<span th:text="${noImgCount != null ? noImgCount : 0}">0</span>)
+                            </a>
+                        </div>
+                        <form action="/daybuy-hq" method="get" class="d-flex gap-1 align-items-center m-0">
+                            <input type="hidden" name="filter" th:value="${currentFilter}">
+                            <input type="search" name="q" th:value="${searchQ}" class="form-control form-control-sm" style="width: 170px;" placeholder="搵 #ID／標題／商戶">
+                            <button type="submit" class="btn btn-sm btn-outline-dark" title="搜尋"><i class="fa-solid fa-magnifying-glass"></i></button>
+                            <a th:if="${searchQ != null and !searchQ.isEmpty()}" th:href="@{/daybuy-hq(filter=${currentFilter})}" class="btn btn-sm btn-outline-secondary" title="清除">×</a>
+                        </form>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -291,10 +299,10 @@
                             <div class="btn-group btn-group-sm">
                                 <a class="btn btn-outline-secondary"
                                    th:classappend="${currentPage <= 0 ? 'disabled' : ''}"
-                                   th:href="@{/daybuy-hq(filter=${currentFilter}, page=${currentPage - 1})}">上一頁</a>
+                                   th:href="@{/daybuy-hq(filter=${currentFilter}, q=${searchQ}, page=${currentPage - 1})}">上一頁</a>
                                 <a class="btn btn-outline-secondary"
                                    th:classappend="${currentPage + 1 >= totalPages ? 'disabled' : ''}"
-                                   th:href="@{/daybuy-hq(filter=${currentFilter}, page=${currentPage + 1})}">下一頁</a>
+                                   th:href="@{/daybuy-hq(filter=${currentFilter}, q=${searchQ}, page=${currentPage + 1})}">下一頁</a>
                             </div>
                         </div>
                     </div>

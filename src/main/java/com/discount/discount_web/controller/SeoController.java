@@ -3,8 +3,10 @@ package com.discount.discount_web.controller;
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.service.MerchantNames;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,7 +42,8 @@ public class SeoController {
     }
 
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
-    public String robots() {
+    public String robots(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "public, max-age=3600");
         return "User-agent: *\n"
                 + "Allow: /\n"
                 + "Disallow: /daybuy-hq/\n"
@@ -49,7 +52,8 @@ public class SeoController {
     }
 
     @GetMapping(value = "/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
-    public String sitemap() {
+    public String sitemap(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "public, max-age=60");
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
@@ -74,7 +78,9 @@ public class SeoController {
         for (Discount d : discountRepository.findAllByOrderByIdDesc()) {
             // 待審草稿 (PENDING) 唔好入 sitemap
             if (!d.isExpired() && d.isPublished()) {
-                String lastmod = d.getScrapedAt() != null ? d.getScrapedAt().toLocalDate().toString() : null;
+                String lastmod = d.getScrapedAt() != null
+                        ? d.getScrapedAt().toLocalDate().toString()
+                        : (d.getCreatedAt() != null ? d.getCreatedAt().toLocalDate().toString() : null);
                 addUrl(xml, base() + "/discount/" + d.getId(), lastmod, "0.8");
                 String m = MerchantNames.canonical(d.getMerchantDisplay());
                 if (m != null && !m.isBlank()) {

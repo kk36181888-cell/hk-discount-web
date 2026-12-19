@@ -37,7 +37,7 @@
                         </div>
                     </div>
                     <form th:action="@{/daybuy-hq/messages/delete/{id}(id=${msg.id})}" method="post" class="m-0">
-                        <button type="submit" class="btn btn-sm btn-outline-danger" title="刪除留言">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="刪除留言" data-two-step-delete>
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </form>
@@ -50,5 +50,29 @@
     <footer class="bg-dark text-white text-center py-3 mt-auto">
         <small>JetsoBanana 後台 — 訪客留言區</small>
     </footer>
+    <script>
+        (function () {
+            document.querySelectorAll('[data-two-step-delete]').forEach(function (btn) {
+                var originalHtml = btn.innerHTML;
+                var timer = null;
+                btn.addEventListener('click', function (e) {
+                    if (btn.dataset.armed !== 'true') {
+                        e.preventDefault();
+                        btn.dataset.armed = 'true';
+                        btn.classList.remove('btn-outline-danger');
+                        btn.classList.add('btn-danger');
+                        btn.textContent = '確認刪除？';
+                        clearTimeout(timer);
+                        timer = setTimeout(function () {
+                            btn.dataset.armed = 'false';
+                            btn.classList.remove('btn-danger');
+                            btn.classList.add('btn-outline-danger');
+                            btn.innerHTML = originalHtml;
+                        }, 4000);
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

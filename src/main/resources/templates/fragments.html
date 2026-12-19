@@ -48,7 +48,7 @@
                 <a href="/privacy">私隱政策</a>
                 <a href="/contact">聯絡我們</a>
             </p>
-            <p class="mb-2 text-secondary">© 2026 JetsoBanana</p>
+            <p class="mb-2 text-secondary" th:text="'© ' + ${#temporals.year(#temporals.createNow())} + ' JetsoBanana'">© 2026 JetsoBanana</p>
             <small class="text-secondary d-block mx-auto" style="max-width: 680px; font-size: 0.78rem;">
                 本網站僅整理各商戶公開優惠資訊，所有詳情及條款以官方公佈為準。
             </small>
@@ -104,10 +104,10 @@
 <!-- 共用 fragment：優惠卡片（首頁分組版同分類／搜尋／商戶頁扁平版共用） -->
 <th:block th:fragment="dealCard(discount)" xmlns:th="http://www.thymeleaf.org">
     <article class="col">
-        <a th:href="@{/discount/{id}(id=${discount.id})}" target="_blank" class="jb-card-link">
+        <a th:href="@{/discount/{id}(id=${discount.id})}" class="jb-card-link">
             <div class="jb-deal-card" th:with="hasImage=${discount.imageUrl != null and discount.imageUrl != ''}">
                 <div class="jb-card-media" th:if="${hasImage}">
-                    <img th:src="${discount.imageUrl}" th:alt="${discount.title} + ' 優惠宣傳圖'" loading="lazy" decoding="async">
+                    <img th:src="${discount.cardImageUrl}" th:alt="${discount.title} + ' 優惠宣傳圖'" loading="lazy" decoding="async">
                 </div>
                 <div class="jb-card-text-cover" th:unless="${hasImage}">
                     <div class="cover-merchant" th:text="${discount.merchantDisplay != null ? discount.merchantDisplay : '著數優惠'}">商戶</div>

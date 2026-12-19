@@ -563,14 +563,35 @@ public class PageController {
             model.addAttribute("formMessage", message);
             return "contact";
         }
+        // 🛡️ 攔截明顯英文 SEO／IG 增粉垃圾廣告（同蜜罐一樣靜默當成功，唔存 DB 亦唔洗 Discord 版）
+        if (isLikelyContactSpam(cleanSubject, cleanMessage)) {
+            model.addAttribute("sent", true);
+            return "contact";
+        }
         ContactMessage cm = new ContactMessage();
         cm.setName(trimToNull(name, 200));
         cm.setContact(trimToNull(contact, 200));
         cm.setSubject(cleanSubject.length() > 200 ? cleanSubject.substring(0, 200) : cleanSubject);
         cm.setMessage(cleanMessage.length() > 2000 ? cleanMessage.substring(0, 2000) : cleanMessage);
-        contactMessageRepository.save(cm);
+        ContactMessage savedMsg = contactMessageRepository.save(cm);
+        String senderTag = savedMsg.getName() != null ? "（" + savedMsg.getName() + "）" : "";
+        errorAlertService.notifyError("contact-msg:" + savedMsg.getId(),
+                "📬 新訪客留言" + senderTag + "：" + savedMsg.getSubject());
         model.addAttribute("sent", true);
         return "contact";
+    }
+
+    private static boolean isLikelyContactSpam(String subject, String message) {
+        String combined = (subject + " " + message).toLowerCase(Locale.ROOT);
+        for (String marker : List.of(
+                "instagram growth", "instagrow", "buy followers",
+                "first page of google", "google's first page", "google’s first page",
+                "seo proposal", "seo services", "rank your website")) {
+            if (combined.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @GetMapping("/guides")
@@ -695,32 +716,130 @@ public class PageController {
             if (!isAdminRequest(request)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "搵唔到呢個優惠");
             }
-            // 管理員預覽待審草稿：先清洗描述再輸出，亦唔計入瀏覽量
-            model.addAttribute("renderedDescription", sanitizeDescription(discount.getDescription()));
-        } else {
+        } else if (!isBotUserAgent(request.getHeader("User-Agent"))) {
             discountRepository.incrementViewCount(id);
             discount.setViewCount(discount.getViewCount() + 1);
-            model.addAttribute("renderedDescription", discount.getDescription());
         }
+        // 🛡️ 雙重防線：不論公開定草稿預覽，輸出 th:utext 前一律經 Jsoup 消毒，防止繞過後台直接寫 DB 造成 XSS
+        model.addAttribute("renderedDescription", sanitizeDescription(discount.getDescription()));
         
         List<String> extraImages = new ArrayList<>();
         if (discount.getAdditionalImages() != null && !discount.getAdditionalImages().trim().isEmpty()) {
             String[] urls = discount.getAdditionalImages().split("\\r?\\n");
             for (String url : urls) {
                 if (!url.trim().isEmpty()) {
-                    extraImages.add(url.trim());
+                    extraImages.add(Discount.optimizeCloudinaryUrl(url.trim(), "f_auto,q_auto,w_1200,c_limit"));
                 }
             }
         }
         
         List<Discount> relatedDiscounts = discountRepository.findRandomRelatedDiscounts(id);
+        String metaDesc = buildMetaDescription(discount);
+        String canonical = siteBase() + "/discount/" + discount.getId();
         
         model.addAttribute("discount", discount);
         model.addAttribute("extraImages", extraImages);
         model.addAttribute("relatedDiscounts", relatedDiscounts);
-        model.addAttribute("metaDescription", buildMetaDescription(discount));
-        model.addAttribute("canonicalUrl", siteBase() + "/discount/" + discount.getId());
+        model.addAttribute("metaDescription", metaDesc);
+        model.addAttribute("canonicalUrl", canonical);
+        model.addAttribute("jsonLd", buildDetailJsonLd(discount, metaDesc, canonical));
         return "detail"; 
+    }
+
+    private static boolean isBotUserAgent(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) {
+            return false;
+        }
+        String ua = userAgent.toLowerCase(Locale.ROOT);
+        for (String marker : List.of(
+                "bot", "crawler", "spider", "slurp", "bingpreview",
+                "facebookexternalhit", "whatsapp", "telegrambot", "lighthouse",
+                "uptimerobot", "headlesschrome")) {
+            if (ua.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String buildDetailJsonLd(Discount d, String metaDesc, String canonical) {
+        StringBuilder sb = new StringBuilder(512);
+        sb.append("{\"@context\":\"https://schema.org\",\"@graph\":[");
+        // BreadcrumbList
+        sb.append("{\"@type\":\"BreadcrumbList\",\"itemListElement\":[");
+        sb.append("{\"@type\":\"ListItem\",\"position\":1,\"name\":\"首頁\",\"item\":\"")
+                .append(escapeJsonForScript(siteBase() + "/")).append("\"}");
+        int pos = 2;
+        String catLabel = categoryLabel(d.getCategory());
+        if (catLabel != null) {
+            sb.append(",{\"@type\":\"ListItem\",\"position\":").append(pos++)
+                    .append(",\"name\":\"").append(escapeJsonForScript(catLabel))
+                    .append("\",\"item\":\"").append(escapeJsonForScript(siteBase() + "/" + d.getCategory())).append("\"}");
+        }
+        sb.append(",{\"@type\":\"ListItem\",\"position\":").append(pos)
+                .append(",\"name\":\"").append(escapeJsonForScript(d.getTitle() == null ? "" : d.getTitle()))
+                .append("\",\"item\":\"").append(escapeJsonForScript(canonical)).append("\"}");
+        sb.append("]},");
+        // Offer
+        sb.append("{\"@type\":\"Offer\",\"name\":\"").append(escapeJsonForScript(d.getTitle() == null ? "" : d.getTitle()))
+                .append("\",\"description\":\"").append(escapeJsonForScript(metaDesc == null ? "" : metaDesc))
+                .append("\",\"url\":\"").append(escapeJsonForScript(canonical)).append("\"");
+        if (d.getImageUrl() != null && !d.getImageUrl().isBlank()) {
+            sb.append(",\"image\":\"").append(escapeJsonForScript(d.getImageUrl().trim())).append("\"");
+        }
+        String merchantDisplay = d.getMerchantDisplay();
+        if (merchantDisplay != null && !merchantDisplay.isBlank()) {
+            sb.append(",\"seller\":{\"@type\":\"Organization\",\"name\":\"")
+                    .append(escapeJsonForScript(merchantDisplay)).append("\"}");
+        }
+        if (d.getEndDate() != null) {
+            sb.append(",\"validThrough\":\"").append(d.getEndDate()).append("T23:59:59+08:00\"");
+        }
+        sb.append(",\"availability\":\"https://schema.org/")
+                .append(d.isExpired() ? "Discontinued" : "InStock").append("\"}");
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    private static String categoryLabel(String category) {
+        if (category == null) {
+            return null;
+        }
+        return switch (category) {
+            case "supermarket" -> "超市";
+            case "dining" -> "飲食";
+            case "warehouse" -> "家品開倉";
+            case "others" -> "其他著數";
+            default -> null;
+        };
+    }
+
+    private static String escapeJsonForScript(String s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '<' -> sb.append("\\u003c");
+                case '>' -> sb.append("\\u003e");
+                case '&' -> sb.append("\\u0026");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.toString();
     }
 
     // ==========================================
@@ -797,11 +916,15 @@ public class PageController {
     // ==========================================
     private static final int ADMIN_PAGE_SIZE = 50;
 
-    private void populateAdminListModel(Model model, String rawFilter, int page) {
+    private void populateAdminListModel(Model model, String rawFilter, String rawQ, int page) {
         String filter = rawFilter == null ? "all" : rawFilter.trim().toLowerCase(Locale.ROOT);
         if (!List.of("all", "active", "pending", "expired", "noimg").contains(filter)) {
             filter = "all";
         }
+        String q = rawQ == null ? "" : rawQ.trim();
+        String qLower = q.toLowerCase(Locale.ROOT);
+        String qDigits = qLower.startsWith("#") ? qLower.substring(1) : qLower;
+
         List<Discount> all = discountRepository.findAllByOrderByIdDesc();
         int expiredCount = 0;
         int noImgCount = 0;
@@ -823,6 +946,16 @@ public class PageController {
                 case "noimg" -> isNoImg;
                 default -> true;
             };
+            if (match && !qLower.isEmpty()) {
+                String idStr = d.getId() != null ? String.valueOf(d.getId()) : "";
+                String titleL = d.getTitle() == null ? "" : d.getTitle().toLowerCase(Locale.ROOT);
+                String merchL = d.getMerchantDisplay() == null ? "" : d.getMerchantDisplay().toLowerCase(Locale.ROOT);
+                String periodL = d.getPromoPeriod() == null ? "" : d.getPromoPeriod().toLowerCase(Locale.ROOT);
+                match = idStr.equals(qDigits)
+                        || titleL.contains(qLower)
+                        || merchL.contains(qLower)
+                        || periodL.contains(qLower);
+            }
             if (match) {
                 filtered.add(d);
             }
@@ -841,6 +974,7 @@ public class PageController {
         model.addAttribute("messageCount", contactMessageRepository.count());
         model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         model.addAttribute("currentFilter", filter);
+        model.addAttribute("searchQ", q);
         model.addAttribute("currentPage", safePage);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("alertEnabled", errorAlertService.isEnabled());
@@ -848,10 +982,11 @@ public class PageController {
 
     @GetMapping("/daybuy-hq")
     public String adminPage(@RequestParam(defaultValue = "all") String filter,
+                            @RequestParam(defaultValue = "") String q,
                             @RequestParam(defaultValue = "0") int page,
                             Model model) {
         model.addAttribute("discount", new Discount());
-        populateAdminListModel(model, filter, page);
+        populateAdminListModel(model, filter, q, page);
         return "admin";
     }
 
@@ -890,7 +1025,7 @@ public class PageController {
             d.setDescription(sanitizeDescription(d.getDescription()));
             d.setStatus("PUBLISHED");
             if (d.getEndDate() == null || d.getCreatedAt() == null) {
-                d.setCreatedAt(LocalDateTime.now());
+                d.setCreatedAt(LocalDateTime.now(Discount.HK_ZONE));
             }
             discountRepository.save(d);
         }
@@ -899,13 +1034,18 @@ public class PageController {
 
     @PostMapping("/daybuy-hq/review/reject/{id}")
     public String rejectDiscount(@PathVariable Long id) {
+        Discount d = discountRepository.findById(id).orElse(null);
         discountRepository.deleteById(id);
+        if (d != null) {
+            cloudinaryService.deleteDiscountImagesAsync(List.of(d));
+        }
         return "redirect:/daybuy-hq/review";
     }
 
     @GetMapping("/daybuy-hq/edit/{id}")
     public String editDiscountPage(@PathVariable Long id,
                                    @RequestParam(defaultValue = "all") String filter,
+                                   @RequestParam(defaultValue = "") String q,
                                    @RequestParam(defaultValue = "0") int page,
                                    Model model) {
         Discount existingDiscount = discountRepository.findById(id).orElse(null);
@@ -913,7 +1053,7 @@ public class PageController {
             return "redirect:/daybuy-hq";
         }
         model.addAttribute("discount", existingDiscount);
-        populateAdminListModel(model, filter, page);
+        populateAdminListModel(model, filter, q, page);
         return "admin";
     }
 
@@ -1015,7 +1155,7 @@ public class PageController {
                         && "PUBLISHED".equals(discount.getStatus())
                         && discount.getEndDate() == null;
                 if (republishingDateless || existing.getCreatedAt() == null) {
-                    discount.setCreatedAt(LocalDateTime.now());
+                    discount.setCreatedAt(LocalDateTime.now(Discount.HK_ZONE));
                 } else {
                     discount.setCreatedAt(existing.getCreatedAt());
                 }
@@ -1132,7 +1272,11 @@ public class PageController {
 
     @PostMapping("/daybuy-hq/delete-expired")
     public String deleteExpiredDiscounts() {
+        List<Discount> expired = cloudinaryService.isConfigured() ? discountRepository.findExpired() : List.of();
         int deleted = discountRepository.deleteExpired();
+        if (!expired.isEmpty()) {
+            cloudinaryService.deleteDiscountImagesAsync(expired);
+        }
         log.info("一鍵清理已過期優惠：共刪除 {} 筆", deleted);
         return "redirect:/daybuy-hq?deletedExpired=" + deleted;
     }
@@ -1148,7 +1292,11 @@ public class PageController {
 
     @PostMapping("/daybuy-hq/delete/{id}")
     public String deleteDiscount(@PathVariable Long id) {
+        Discount d = discountRepository.findById(id).orElse(null);
         discountRepository.deleteById(id);
+        if (d != null) {
+            cloudinaryService.deleteDiscountImagesAsync(List.of(d));
+        }
         return "redirect:/daybuy-hq"; 
     }
 
