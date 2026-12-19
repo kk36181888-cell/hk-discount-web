@@ -33,7 +33,7 @@ public class ContactMessage {
     @PrePersist
     public void onCreate() {
         if (createdAt == null) {
-            createdAt = LocalDateTime.now();
+            createdAt = LocalDateTime.now(Discount.HK_ZONE);
         }
     }
 

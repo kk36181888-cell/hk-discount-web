@@ -40,6 +40,20 @@ public final class MerchantNames {
         register("豐澤 Fortress", "豐澤");
         register("豐澤官方Facebook", "豐澤");
         register("McDonald's", "麥當勞");
+        register("Circle K", "OK便利店");
+        register("Circle K Hong Kong", "OK便利店");
+        register("香港百佳超級市場", "百佳");
+        register("PARKnSHOP", "百佳");
+        register("肯德基", "KFC");
+        register("KFC Hong Kong", "KFC");
+        register("7-11", "7-Eleven");
+        register("7-Eleven Hong Kong", "7-Eleven");
+        register("Café de Coral", "大家樂");
+        register("Cafe de Coral", "大家樂");
+        register("Fairwood", "大快活");
+        register("Mannings", "萬寧");
+        register("Best Mart 360", "優品360");
+        register("Decathlon", "迪卡儂");
     }
 
     private static void register(String variant, String canonical) {

@@ -90,7 +90,10 @@
                 <li class="page-item" th:classappend="${discountPage.first} ? 'disabled'">
                     <a class="page-link text-dark" th:href="@{${currentUrl}(page=${discountPage.number - 1}, keyword=${searchKeyword}, sort=${sort})}" tabindex="-1">上一頁</a>
                 </li>
-                <li class="page-item" th:each="i : ${#numbers.sequence(0, discountPage.totalPages - 1)}" th:classappend="${i == discountPage.number} ? 'active'">
+                <li class="page-item"
+                    th:each="i : ${#numbers.sequence(0, discountPage.totalPages - 1)}"
+                    th:if="${discountPage.totalPages <= 9 or i == 0 or i == discountPage.totalPages - 1 or (i >= discountPage.number - 2 and i <= discountPage.number + 2)}"
+                    th:classappend="${i == discountPage.number} ? 'active'">
                     <a class="page-link" th:style="${i == discountPage.number} ? 'background-color: #171717; border-color: #171717; color: #fff;' : 'color: #333;'" th:href="@{${currentUrl}(page=${i}, keyword=${searchKeyword}, sort=${sort})}" th:text="${i + 1}">1</a>
                 </li>
                 <li class="page-item" th:classappend="${discountPage.last} ? 'disabled'">

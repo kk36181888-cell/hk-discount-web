@@ -12,6 +12,7 @@
 
     <!-- SEO 及社交媒體預覽設定 -->
     <link rel="canonical" th:href="${canonicalUrl != null ? canonicalUrl : 'https://jetsobanana.com/discount/' + discount.id}" />
+    <meta name="robots" content="noindex, follow" th:if="${discount.expired}" />
     <meta name="description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}">
     <meta property="og:title" th:content="${discount.title} + ' - JetsoBanana'" />
     <meta property="og:description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}" />
@@ -22,6 +23,7 @@
     <meta name="twitter:title" th:content="${discount.title} + ' - JetsoBanana'" />
     <meta name="twitter:description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}" />
     <meta name="twitter:image" th:if="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl)}" th:content="${discount.imageUrl}" />
+    <script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,7 +78,7 @@
                     <div class="row g-2 mb-4">
                         <div class="col-6 col-md-4" th:if="${discount.imageUrl != null and discount.imageUrl != ''}">
                             <div class="jb-gallery-tile">
-                                <img th:src="${discount.imageUrl}" th:alt="${discount.title} + ' 封面圖片'" class="clickable-img" title="點擊放大圖片" loading="lazy" decoding="async" onclick="openImageModal(this.src)">
+                                <img th:src="${discount.detailImageUrl}" th:alt="${discount.title} + ' 封面圖片'" class="clickable-img" title="點擊放大圖片" decoding="async" onclick="openImageModal(this.src)">
                             </div>
                         </div>
                         <div class="col-6 col-md-4" th:unless="${discount.imageUrl != null and discount.imageUrl != ''}">
@@ -94,7 +96,7 @@
                 </th:block>
                 <th:block th:unless="${#lists.size(extraImages) >= 3}">
                     <div class="d-flex flex-column gap-3 mb-4">
-                        <img th:if="${discount.imageUrl != null and discount.imageUrl != ''}" th:src="${discount.imageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" onclick="openImageModal(this.src)">
+                        <img th:if="${discount.imageUrl != null and discount.imageUrl != ''}" th:src="${discount.detailImageUrl}" th:alt="${discount.title}" class="img-fluid w-100 rounded-3 clickable-img" title="點擊放大圖片" decoding="async" onclick="openImageModal(this.src)">
                         <div th:unless="${discount.imageUrl != null and discount.imageUrl != ''}" class="detail-text-cover">
                             <div class="cover-merchant" th:text="${discount.merchantDisplay}">商戶</div>
                             <div class="cover-title" th:text="${discount.title}">優惠標題</div>
@@ -110,7 +112,7 @@
 
                 <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
                 <div class="mb-4" th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}">
-                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener" class="jb-cta-primary">
+                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener noreferrer" class="jb-cta-primary">
                         <span>去原帖睇詳情</span>
                         <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
                     </a>
@@ -171,22 +173,27 @@
         function shareWhatsApp() {
             const url = encodeURIComponent(window.location.href);
             const title = encodeURIComponent(document.title);
-            window.open('https://api.whatsapp.com/send?text=' + title + '%0A' + url, '_blank');
+            window.open('https://api.whatsapp.com/send?text=' + title + '%0A' + url, '_blank', 'noopener,noreferrer');
         }
 
         function shareTelegram() {
             const url = encodeURIComponent(window.location.href);
             const title = encodeURIComponent(document.title);
-            window.open('https://t.me/share/url?url=' + url + '&text=' + title, '_blank');
+            window.open('https://t.me/share/url?url=' + url + '&text=' + title, '_blank', 'noopener,noreferrer');
         }
 
         function copyDealLink() {
             const btn = document.getElementById('copyLinkBtn');
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(window.location.href).then(function () {
-                    btn.textContent = '已複製連結';
-                    setTimeout(function () { btn.innerHTML = '<i class="fa-regular fa-copy"></i> 複製連結'; }, 2000);
+            const done = function () {
+                btn.textContent = '已複製連結';
+                setTimeout(function () { btn.innerHTML = '<i class="fa-regular fa-copy"></i> 複製連結'; }, 2000);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(window.location.href).then(done).catch(function () {
+                    window.prompt('請複製以下連結：', window.location.href);
                 });
+            } else {
+                window.prompt('請複製以下連結：', window.location.href);
             }
         }
 
