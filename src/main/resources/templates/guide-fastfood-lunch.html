@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="香港快餐平日午市 $40 以下慳錢攻略：整理大家樂、大快活、麥當勞、KFC 及必勝客平日超值餐、App 優惠券與時段貼士。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="香港快餐平日午市 $40 以下慳錢攻略 - JetsoBanana">
+    <meta property="og:description" content="香港快餐平日午市 $40 以下慳錢攻略：整理大家樂、大快活、麥當勞、KFC 及必勝客平日超值餐、App 優惠券與時段貼士。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>香港快餐平日午市 $40 以下慳錢攻略 - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>香港快餐平日午市 $40 以下慳錢攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">香港快餐平日午市 $40 以下慳錢攻略</h1>
+
+                <h2>1. 港式快餐：鎖定「平日午市限定」同手機點餐減價</h2>
+                <p>打工仔平日食 Lunch 唔想次次過 $60，最穩陣係留意<a href="/merchant/大家樂">大家樂</a>同<a href="/merchant/大快活">大快活</a>嘅平日午市限定特價飯（好多時 $39 起仲包茶或咖啡，公眾假期除外）。落單前順手開埋 Club 100 或大快活 App，成日有手機專享減幾蚊或者會員積分優惠。</p>
+
+                <h2>2. 漢堡炸雞：App 優惠券比櫃檯原價平一大截</h2>
+                <p><a href="/merchant/麥當勞">麥當勞</a>嘅超值套餐同 App 每日優惠券（例如 $39 飽餐、早市超值餐、下午茶減價）長期都比直接散叫抵得多；<a href="/merchant/KFC">KFC</a> 則成日喺星期一至五或週末推出「肯！抵 Deal」同外賣自取套票，兩個人 Share 一盒分享餐人均有時仲平過食碟頭飯。</p>
+
+                <h2>3. 善用「早午餐」同「下午茶」兩個黃金平價時段</h2>
+                <p>如果返工時間較彈性，11:00 前嘅早餐時段同 14:00 後嘅下午茶時段（例如大家樂茶市、大快活茶餐、<a href="/merchant/必勝客">必勝客</a>堂食／自取下午茶），價錢普遍比正午市平 20% 至 35%，份量又夠飽。</p>
+
+                <h2>4. 留意信用卡堂食折扣同外賣自取碼</h2>
+                <p>部分快餐同連鎖餐廳會同銀行推出固定日子堂食折扣，或者自家 App 外賣自取免運兼減價。堂食前花 10 秒睇下站內最新<a href="/dining">飲食優惠</a>，好容易就慳返一杯凍飲錢。</p>
+
+                <h2>5. 記得核對適用分店同公眾假期條款</h2>
+                <p>超值午市優惠通常唔適用於公眾假期、機場／山頂等指定分店，而且部分熱賣飯款售完即止。所有價錢同供應情況一律以各商戶門市及官方 App 最新公佈為準。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">想睇今日有咩平飯食？即去<a href="/dining">飲食優惠專頁</a>，或者用頁頂搜尋輸入「午市」、「早餐」或商戶名即時搵。</p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>

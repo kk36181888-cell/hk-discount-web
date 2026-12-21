@@ -185,6 +185,8 @@ public class Discount {
             if (title.contains("宜家") || title.contains("IKEA")) { return "宜家"; }
             if (title.contains("JHC") || title.contains("日本城")) { return "JHC 日本城"; }
             if (title.contains("迪卡儂") || title.contains("Decathlon")) { return "迪卡儂"; }
+            if (title.contains("美心 MX") || title.contains("美心MX") || title.contains("Maxim's MX")) { return "美心 MX"; }
+            if (title.contains("UNIQLO") || title.contains("優衣庫")) { return "UNIQLO"; }
         }
         if (sourceName != null && !sourceName.trim().isEmpty()) { return MerchantNames.canonical(sourceName.trim()); }
         return null;

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略：一次掌握香港三大高頻優惠週期、yuu 儲分技巧同防伏重點。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略 - JetsoBanana">
+    <meta property="og:description" content="萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略：一次掌握香港三大高頻優惠週期、yuu 儲分技巧同防伏重點。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略 - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略</h1>
+
+                <h2>1. 萬寧出位價：只做一日，睇清「買滿送現金券」</h2>
+                <p>萬寧不定期推出「出位價」多數只限單日，護膚品、保健品、洗頭水同個人護理用品往往做到全年低位。買之前記得對比埋<a href="/merchant/屈臣氏">屈臣氏</a>同期會員價，同時留意出位價貨品一般唔可以再疊加全場 88 折／9 折券，但好多時仍然可以儲 yuu 分。</p>
+
+                <h2>2. AEON 週三新鮮日與感謝日：生鮮雜貨一次掃</h2>
+                <p>AEON 逢星期三嘅「週三新鮮日」涵蓋蔬菜、肉類、壽司、飲品同日用品，好多都係均一價或特價；而每月 2 號同 20 號嘅「感謝日」會員更有額外折扣。買家品之前亦可以順手對比<a href="/merchant/JHC 日本城">JHC 日本城</a>、<a href="/merchant/宜家">宜家</a>同<a href="/merchant/實惠">實惠</a>嘅現時優惠。</p>
+
+                <h2>3. 7-Eleven 與 OK便利店：捉實週末快閃同雪糕飲品優惠</h2>
+                <p>便利店唔一定要捱貴價——7-Eleven 同<a href="/merchant/OK便利店">OK便利店</a>幾乎每星期都有雪糕、支裝茶、咖啡、三文治或小食限定特價，有時仲有 5 天快閃同 yuu 積分換購。返工經過前先望一眼<a href="/supermarket">超市及便利店著數</a>，隨時用超市價買到便利店貨。</p>
+
+                <h2>4. 跨店儲分策略：yuu 涵蓋惠康、萬寧、7-Eleven 同 KFC</h2>
+                <p>如果你平時會同時幫襯<a href="/merchant/惠康">惠康</a>、萬寧、7-Eleven 同<a href="/merchant/KFC">KFC</a>，統一用 yuu App 儲分同儲印花最集中，唔會分散到邊張卡都換唔到嘢。詳情可睇<a href="/guides/yuu-stamps">點儲 yuu 印花先最抵</a>。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">睇晒全部最新商戶情報：<a href="/merchants">全部商戶一覽</a> ｜ <a href="/others">其他生活著數</a></p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="香港超市買一送一及出位價搶購攻略：掌握惠康、百佳、優品360、萬寧每週換期節奏、門市與網購價差及囤貨清單。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="香港超市買一送一及出位價搶購攻略 - JetsoBanana">
+    <meta property="og:description" content="香港超市買一送一及出位價搶購攻略：掌握惠康、百佳、優品360、萬寧每週換期節奏、門市與網購價差及囤貨清單。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>香港超市買一送一及出位價搶購攻略 - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>香港超市買一送一及出位價搶購攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">香港超市買一送一及出位價搶購攻略</h1>
+
+                <h2>1. 捉實每週換期日，星期五早上最齊貨</h2>
+                <p>香港兩大超市<a href="/merchant/惠康">惠康</a>同<a href="/merchant/百佳">百佳</a>大部分每週優惠都係逢星期五轉新期，好多熱門買一送一（例如紙巾、洗衣珠、即食麵、急凍水餃）到週末下午已經斷貨。想穩陣買到，星期五早上留意最新海報同出動係最穩妥。</p>
+
+                <h2>2. 門市優惠同網購限定唔同，落單前要格一次</h2>
+                <p>同一期推廣入面，PNS 網購成日會多一重滿額折扣、優惠碼或者限時網購買一送一；而門市則較常出現快閃現金券或指定日子額外 92 折。買重貨（例如 8 公斤香米、食油、紙巾）計埋免運門檻，網購往往更輕鬆，詳細入碼貼士可參考<a href="/guides/pns-codes">網購優惠碼攻略</a>。</p>
+
+                <h2>3. 零食飲品順手對比優品360同便利店</h2>
+                <p>買餅乾、朱古力、杯麵或樽裝飲品唔好只睇兩大超市，<a href="/merchant/優品360">優品360</a>經常推出 2 件優惠價，而<a href="/merchant/OK便利店">OK便利店</a>同 7-Eleven 嘅週末快閃飲品雪糕買一送一，單價有時仲平過大超市。</p>
+
+                <h2>4. 疊加會員日與印花先係真正底價</h2>
+                <p>單睇減價牌只係第一步，買嘢前記得睇埋有冇指定信用卡折扣、長者日優惠、或者 yuu / 易賞錢積分倍數。關於點樣唔好嘥印花，可以睇返<a href="/guides/yuu-stamps">點儲 yuu 印花先最抵</a>同<a href="/guides/supermarket-tips">超市格價 5 個習慣</a>。</p>
+
+                <h2>5. 必買囤貨清單 vs 唔建議囤貨清單</h2>
+                <p>最啱趁買一送一囤貨嘅係消耗快、保質期長嘅日用品（卷紙、盒裝面紙、洗潔精、洗衣液、食油、米）；至於奶類、麵包、冷藏食品，如果過期前食唔切，就算半價都係蝕，量力而為先真正慳到錢。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">即刻瀏覽最新<a href="/supermarket">超市著數優惠</a>，或者去<a href="/merchants">全部商戶專頁</a>按店名一次睇晒。</p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>

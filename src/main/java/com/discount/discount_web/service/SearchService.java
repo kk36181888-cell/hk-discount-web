@@ -87,6 +87,18 @@ public class SearchService {
         SYNONYMS.put("pizza", List.of("必勝客", "pizza", "披薩"));
         SYNONYMS.put("fairwood", List.of("大快活", "fairwood"));
         SYNONYMS.put("decathlon", List.of("迪卡儂", "decathlon"));
+        SYNONYMS.put("美心", List.of("美心", "mx", "maxim"));
+        SYNONYMS.put("mx", List.of("美心", "mx", "maxim"));
+        SYNONYMS.put("uniqlo", List.of("uniqlo", "優衣庫"));
+        SYNONYMS.put("u記", List.of("uniqlo", "優衣庫"));
+        SYNONYMS.put("優衣庫", List.of("uniqlo", "優衣庫"));
+        SYNONYMS.put("759", List.of("759", "阿信屋"));
+        SYNONYMS.put("阿信屋", List.of("759", "阿信屋"));
+        SYNONYMS.put("aeon", List.of("aeon", "永旺"));
+        SYNONYMS.put("永旺", List.of("aeon", "永旺"));
+        SYNONYMS.put("donki", List.of("donki", "驚安", "don don donki"));
+        SYNONYMS.put("驚安", List.of("donki", "驚安", "don don donki"));
+        SYNONYMS.put("出位價", List.of("出位價", "萬寧"));
 
         CATEGORY_WORDS.put("餐飲", "dining");
         CATEGORY_WORDS.put("飲食", "dining");
