@@ -73,6 +73,9 @@ public class SeoController {
         addUrl(xml, base() + "/guides/yuu-stamps", today, "0.6");
         addUrl(xml, base() + "/guides/pns-codes", today, "0.6");
         addUrl(xml, base() + "/guides/supermarket-tips", today, "0.6");
+        addUrl(xml, base() + "/guides/supermarket-bogo", today, "0.7");
+        addUrl(xml, base() + "/guides/fastfood-lunch", today, "0.7");
+        addUrl(xml, base() + "/guides/mannings-yuu", today, "0.7");
 
         Set<String> activeMerchants = new LinkedHashSet<>();
         for (Discount d : discountRepository.findAllByOrderByIdDesc()) {

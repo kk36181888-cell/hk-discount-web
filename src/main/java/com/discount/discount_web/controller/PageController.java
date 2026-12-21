@@ -618,6 +618,24 @@ public class PageController {
         return "guide-tips";
     }
 
+    @GetMapping("/guides/supermarket-bogo")
+    public String guideSupermarketBogo(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/supermarket-bogo");
+        return "guide-supermarket-bogo";
+    }
+
+    @GetMapping("/guides/fastfood-lunch")
+    public String guideFastfoodLunch(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/fastfood-lunch");
+        return "guide-fastfood-lunch";
+    }
+
+    @GetMapping("/guides/mannings-yuu")
+    public String guideManningsYuu(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/mannings-yuu");
+        return "guide-mannings-yuu";
+    }
+
     // ==========================================
     // 🏪 商戶專頁
     // ==========================================

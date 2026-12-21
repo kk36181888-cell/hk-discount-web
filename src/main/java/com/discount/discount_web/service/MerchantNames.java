@@ -54,6 +54,16 @@ public final class MerchantNames {
         register("Mannings", "萬寧");
         register("Best Mart 360", "優品360");
         register("Decathlon", "迪卡儂");
+        register("Maxim's MX", "美心 MX");
+        register("美心MX", "美心 MX");
+        register("優衣庫", "UNIQLO");
+        register("UNIQLO Hong Kong", "UNIQLO");
+        register("759 阿信屋", "759阿信屋");
+        register("阿信屋", "759阿信屋");
+        register("永旺", "AEON");
+        register("AEON Hong Kong", "AEON");
+        register("Donki", "Don Don Donki");
+        register("驚安之殿堂", "Don Don Donki");
     }
 
     private static void register(String variant, String canonical) {
