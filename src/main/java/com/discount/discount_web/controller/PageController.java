@@ -636,6 +636,36 @@ public class PageController {
         return "guide-mannings-yuu";
     }
 
+    @GetMapping("/guides/credit-card-rebate")
+    public String guideCreditCardRebate(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/credit-card-rebate");
+        return "guide-credit-card-rebate";
+    }
+
+    @GetMapping("/guides/delivery-savings")
+    public String guideDeliverySavings(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/delivery-savings");
+        return "guide-delivery-savings";
+    }
+
+    @GetMapping("/guides/online-shopping")
+    public String guideOnlineShopping(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/online-shopping");
+        return "guide-online-shopping";
+    }
+
+    @GetMapping("/guides/drugstore-compare")
+    public String guideDrugstoreCompare(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/drugstore-compare");
+        return "guide-drugstore-compare";
+    }
+
+    @GetMapping("/guides/seasonal-shopping")
+    public String guideSeasonalShopping(Model model) {
+        model.addAttribute("canonicalUrl", siteBase() + "/guides/seasonal-shopping");
+        return "guide-seasonal-shopping";
+    }
+
     // ==========================================
     // 🏪 商戶專頁
     // ==========================================

@@ -1,4 +1,9 @@
-<!-- 共用 fragments：頁首、主導航、頁尾、優惠卡片、GA4 流量統計（全站統一設計系統） -->
+<!-- 共用 fragments：頁首、主導航、頁尾、優惠卡片、GA4 流量統計、Google AdSense（全站統一設計系統） -->
+<th:block th:fragment="adsense" xmlns:th="http://www.thymeleaf.org">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8900210239413406"
+            crossorigin="anonymous"></script>
+</th:block>
+
 <th:block th:fragment="analytics" xmlns:th="http://www.thymeleaf.org">
     <th:block th:if="${gaMeasurementId != null and !gaMeasurementId.isEmpty()}">
         <script async th:src="'https://www.googletagmanager.com/gtag/js?id=' + ${gaMeasurementId}"></script>
