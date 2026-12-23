@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="香港超市、餐飲與網購信用卡回贈揀卡攻略：分清簽賬類別、回贈上限、電子錢包條款與會員日疊加技巧，日常消費慳到盡。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="香港超市、餐飲與網購信用卡回贈揀卡攻略 - JetsoBanana">
+    <meta property="og:description" content="香港超市、餐飲與網購信用卡回贈揀卡攻略：分清簽賬類別、回贈上限、電子錢包條款與會員日疊加技巧，日常消費慳到盡。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>香港超市、餐飲與網購信用卡回贈揀卡攻略 - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: adsense}"></th:block>
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>香港超市、餐飲與網購信用卡回贈揀卡攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">香港超市、餐飲與網購信用卡回贈揀卡攻略</h1>
+
+                <h2>1. 分清「超市簽賬」同「一般本地零售」類別</h2>
+                <p>香港銀行審核信用卡回贈，係靠商戶收單編碼（MCC）分類而唔係睇店名。平時去<a href="/merchant/惠康">惠康</a>、<a href="/merchant/百佳">百佳</a>或者大型百貨超市買餸買日用品，好多高回贈卡會將超市獨立劃成一個類別，或者需要額外登記先有加碼回贈。至於零食專門店、個人護理店同便利店，有時又會當成一般零售，開卡前最好先睇清銀行條款列明嘅合資格商戶範圍。</p>
+
+                <h2>2. 網購同手機支付要留意「每月上限」與「外幣手續費」</h2>
+                <p>主打網購高回贈（例如 4% 至 8%）嘅信用卡通常設有每月或每季回贈上限，而且超出上限後會跌返去 0.4% 基本回贈。如果同一個月要買家電、訂酒店或者大手掃日用品，記得將大額消費拆卡或分月結帳。另外，部分海外註冊但以港幣結算嘅網站（常見於外賣平台、旅遊網或串流訂閱）會被徵收跨境港幣交易費（CBF），埋單前睇清扣數地點先唔會蝕手續費。</p>
+
+                <h2>3. 疊加商戶會員日，回贈同折扣一齊賺</h2>
+                <p>最識計嘅做法唔係單靠銀行回贈，而係「商戶折上折＋信用卡回贈」同時用。例如喺指定日子用聯營信用卡去超市買滿額享 92 折，或者喺餐飲商戶先用 App 領取折扣券再用食肆高回贈卡付款，總慳幅往往超過一成。想知道邊啲日子最抵出動，可以配合<a href="/guides/supermarket-bogo">香港超市買一送一攻略</a>同<a href="/guides/yuu-stamps">點儲 yuu 印花先最抵</a>一齊睇。</p>
+
+                <h2>4. 留意電子錢包增值與轉賬未必計高回贈</h2>
+                <p>好多香港人習慣綁卡去電子錢包或者經自動增值八達通消費，但大部分信用卡近年已將電子錢包增值、繳費、保費同稅項排除喺額外回贈之外，甚至連基本回贈都無。除非銀行列明特定手機支付（例如 Apple Pay、Google Pay 拍卡）有額外獎賞，否則實體店直接拍卡或官網直接入卡號通常最穩陣。</p>
+
+                <h2>5. 簡化銀包策略：二至三張主力卡就夠用</h2>
+                <p>為咗多零點幾個百分比而申請十幾張卡，反而容易唔記得達標門檻、漏交年費或者過期失分。日常最實際嘅組合係：一張專攻超市與日常拍卡、一張主打網購與外幣、再加一張無門檻食肆或全類別回贈卡。每季核對一次銀行最新推廣條款，穩穩陣陣長儲回贈先係最輕鬆嘅慳錢方法。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">出門買嘢前先睇最新<a href="/supermarket">超市著數</a>同<a href="/dining">飲食優惠</a>，或者去<a href="/merchants">全部商戶專頁</a>搵心水品牌。</p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>

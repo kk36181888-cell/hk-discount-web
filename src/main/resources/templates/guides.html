@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="JetsoBanana 著數攻略：實用香港慳錢教學，包括超市買一送一、快餐平日午市、萬寧出位價、yuu 印花、網購優惠碼及超市格價習慣。">
+    <meta name="description" content="JetsoBanana 著數攻略：實用香港慳錢教學，涵蓋超市買一送一、快餐午市、信用卡回贈、外賣自取、網購免運、藥妝格價及節日開倉時間表。">
     <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
     <meta property="og:title" content="著數攻略 - JetsoBanana">
-    <meta property="og:description" content="JetsoBanana 著數攻略：實用香港慳錢教學，包括超市買一送一、快餐平日午市、萬寧出位價、yuu 印花、網購優惠碼及超市格價習慣。">
+    <meta property="og:description" content="JetsoBanana 著數攻略：實用香港慳錢教學，涵蓋超市買一送一、快餐午市、信用卡回贈、外賣自取、網購免運、藥妝格價及節日開倉時間表。">
     <meta property="og:type" content="website">
     <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
@@ -17,6 +17,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: adsense}"></th:block>
     <th:block th:replace="~{fragments :: analytics}"></th:block>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -77,6 +78,46 @@
                     <div class="jb-guide-body">
                         <h2 class="jb-guide-title">萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略</h2>
                         <p class="jb-guide-desc">一次掌握三大高頻優惠節奏同 yuu 跨店儲分技巧，買日用品零食唔使捱貴價。</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
+                </a>
+                <a href="/guides/credit-card-rebate" class="jb-guide-card">
+                    <div class="jb-guide-icon"><i class="fa-solid fa-credit-card"></i></div>
+                    <div class="jb-guide-body">
+                        <h2 class="jb-guide-title">香港超市、餐飲與網購信用卡回贈揀卡攻略</h2>
+                        <p class="jb-guide-desc">分清超市同零售簽賬類別、回贈上限、電子錢包條款，配搭商戶會員日慳上加慳。</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
+                </a>
+                <a href="/guides/delivery-savings" class="jb-guide-card">
+                    <div class="jb-guide-icon"><i class="fa-solid fa-motorcycle"></i></div>
+                    <div class="jb-guide-body">
+                        <h2 class="jb-guide-title">香港外賣自取與堂食慳錢攻略（避開加價同運費）</h2>
+                        <p class="jb-guide-desc">對比外賣平台同門市價差、善用自家 App 自取優惠及下午茶時段，每星期慳返飯錢。</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
+                </a>
+                <a href="/guides/online-shopping" class="jb-guide-card">
+                    <div class="jb-guide-icon"><i class="fa-solid fa-truck-fast"></i></div>
+                    <div class="jb-guide-body">
+                        <h2 class="jb-guide-title">香港網購免運費與湊單慳錢攻略（超市、家電、家品）</h2>
+                        <p class="jb-guide-desc">湊單只補必用消耗品、重貨送貨 vs 門市自取比較，加埋網購家電保養與附加費防伏貼士。</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
+                </a>
+                <a href="/guides/drugstore-compare" class="jb-guide-card">
+                    <div class="jb-guide-icon"><i class="fa-solid fa-pump-soap"></i></div>
+                    <div class="jb-guide-body">
+                        <h2 class="jb-guide-title">屈臣氏、萬寧與藥房買個人護理用品格價攻略</h2>
+                        <p class="jb-guide-desc">比較連鎖店現金券贈品同街坊藥房單價，拆解買二件平均價、產地版本與到期日重點。</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
+                </a>
+                <a href="/guides/seasonal-shopping" class="jb-guide-card">
+                    <div class="jb-guide-icon"><i class="fa-solid fa-calendar-check"></i></div>
+                    <div class="jb-guide-body">
+                        <h2 class="jb-guide-title">香港節日辦年貨、盆菜與開倉掃貨時間表攻略</h2>
+                        <p class="jb-guide-desc">掌握冬至新年盆菜早鳥期、禮盒入手時機同全年換季家品開倉月份，唔怕買貴或斷貨。</p>
                     </div>
                     <i class="fa-solid fa-chevron-right jb-guide-arrow" aria-hidden="true"></i>
                 </a>

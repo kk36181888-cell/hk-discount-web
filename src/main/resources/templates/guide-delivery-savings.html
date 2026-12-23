@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="香港外賣自取與堂食慳錢攻略：對比平台標價與門市價差、善用商戶自家 App 自取優惠、避開運費平台費同揀啱時段食得更抵。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="香港外賣自取與堂食慳錢攻略（避開加價同運費） - JetsoBanana">
+    <meta property="og:description" content="香港外賣自取與堂食慳錢攻略：對比平台標價與門市價差、善用商戶自家 App 自取優惠、避開運費平台費同揀啱時段食得更抵。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>香港外賣自取與堂食慳錢攻略（避開加價同運費） - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: adsense}"></th:block>
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>香港外賣自取與堂食慳錢攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">香港外賣自取與堂食慳錢攻略（避開加價同運費）</h1>
+
+                <h2>1. 先對比外賣平台標價同門市堂食價</h2>
+                <p>用第三方外賣平台叫餐最易中伏嘅地方，係唔少餐廳喺平台嘅餐牌價本身已經貴過門市 15% 至 25%，就算見到「免運費」或「減 $20」優惠碼，折實後分分鐘仲貴過自己落街買。平時成日食開嘅茶餐廳、快餐或薄餅店，只要記低一兩款常叫套餐嘅門市價，一睇平台標價就知道今次張券係真平定假平。</p>
+
+                <h2>2. 連鎖快餐優先用自家 App 外賣自取</h2>
+                <p>如果餐廳本身喺屋企或者公司附近，用商戶官方 App 落單自取幾乎次次都平過第三方平台。例如<a href="/merchant/大家樂">大家樂</a>、<a href="/merchant/大快活">大快活</a>、<a href="/merchant/麥當勞">麥當勞</a>、<a href="/merchant/KFC">KFC</a> 同<a href="/merchant/必勝客">必勝客</a>，官方 App 除咗跟返門市正價，仲經常有手機落單限定減價、免排隊取餐同會員積分換飲品小食。想搵平日低價午市，可以順手睇埋<a href="/guides/fastfood-lunch">香港快餐平日午市 $40 以下慳錢攻略</a>。</p>
+
+                <h2>3. 睇清「運費＋平台費＋外賣盒費」總額</h2>
+                <p>叫送遞外賣時，唔好只望住單品價錢。落單到最後付款頁前，要一次過核對運費、平台服務費、細單附加費同每個餐盒嘅膠袋／容器費。一個 $50 嘅碟頭飯加上各項雜費，好易變成 $75 以上；如果只係一個人食飯，行多五分鐘自取，一星期返工五日隨時慳返超過 $100。</p>
+
+                <h2>4. 善用下午茶、早市同非繁忙時段優惠</h2>
+                <p>香港餐飲業喺下午 2 點至 5 點半、或者晚市早段 6 點前競爭最激烈，唔少連鎖餐廳同商場食肆都會推出平一截嘅下午茶餐、早鳥晚市餐或者買一送一飲品。如果工作時間彈性，將午餐稍為推遲到兩點後，或者提早食晚飯，同一份量嘅食物往往可以平 $10 至 $25，仲唔使同人逼位。</p>
+
+                <h2>5. 團體夾單要留意折扣上限同派送費分攤</h2>
+                <p>同事或屋企人一齊叫外賣睇落易過免運門檻，但好多平台優惠碼設有最高扣減上限（例如 8 折最高減 $30），夾得太大張單反而攤薄折扣率。相反，如果幾個人各自用自家優惠或者拆成兩張剛剛好達標嘅細單，實際人均價可能仲低。落單前花十秒計一次總數，就唔會白白蝕咗優惠。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">即刻睇最新<a href="/dining">全港飲食優惠</a>，或者去<a href="/merchants">全部商戶專頁</a>查閱各大快餐及餐廳著數。</p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>

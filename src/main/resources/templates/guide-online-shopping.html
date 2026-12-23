@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="香港網購免運費與湊單慳錢攻略：掌握免運門檻、重貨送貨 vs 門市自取、優惠碼疊加次序及網購家電家品防伏重點。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <meta property="og:title" content="香港網購免運費與湊單慳錢攻略（超市、家電、家品） - JetsoBanana">
+    <meta property="og:description" content="香港網購免運費與湊單慳錢攻略：掌握免運門檻、重貨送貨 vs 門市自取、優惠碼疊加次序及網購家電家品防伏重點。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <title>香港網購免運費與湊單慳錢攻略（超市、家電、家品） - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: adsense}"></th:block>
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/guides')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-prose-wrap">
+            <div class="jb-breadcrumb">
+                <a href="/">首頁</a>
+                <span class="sep">/</span>
+                <a href="/guides">攻略</a>
+                <span class="sep">/</span>
+                <span>香港網購免運費與湊單慳錢攻略</span>
+            </div>
+
+            <article class="jb-article jb-prose">
+                <h1 class="jb-article-title">香港網購免運費與湊單慳錢攻略（超市、家電、家品）</h1>
+
+                <h2>1. 湊免運只補「必用消耗品」，唔好買多餘零食</h2>
+                <p>喺香港網購超市或者家品，最常見嘅免運門檻係 $350 至 $500。好多時爭幾十蚊先免運，如果為咗免 $40 運費而隨手加多 $90 唔等使嘅貨，其實仲蝕咗。最聰明嘅湊單貨係屋企遲早一定用得著、而且保質期長嘅消耗品：垃圾袋、保鮮紙、牙膏、洗潔精、廁紙或者樽裝調味醬料，既達標又零浪費。</p>
+
+                <h2>2. 重貨網購送貨 vs 門市自取點揀先著數</h2>
+                <p>買米、食油、原箱飲品、貓砂或大型洗衣液，經<a href="/merchant/百佳">百佳</a> PNS 網購或者<a href="/merchant/惠康">惠康</a>網店湊夠免運直接送到屋企門口，省力之餘好多時仲有網店限定減價；相反，如果今次只係買一兩件細件日用品或個人護理貨，揀「網購門市自取」門檻通常低得多（甚至 $50 至 $100 就免運），收工順路攞貨一樣用到網店價。</p>
+
+                <h2>3. 搞清優惠碼、會員積分同銀行回贈嘅扣減次序</h2>
+                <p>網店系統大多先扣商品特價，再扣優惠碼，最後先計免運門檻。所以落單前如果入完優惠碼令實付金額跌穿免運線，就會突然彈返運費出嚟。建議先入齊所有優惠碼睇實最後應付總額，再決定要唔要補多一件低價消耗品，詳細入碼防錯步驟可參考<a href="/guides/pns-codes">網購優惠碼點用先唔會用錯</a>。</p>
+
+                <h2>4. 網購家電同家品必睇隱藏收費</h2>
+                <p>喺<a href="/merchant/豐澤">豐澤</a>、<a href="/merchant/實惠">實惠</a>或者<a href="/merchant/IKEA">IKEA</a> 網店買電器及傢俬，標價之外一定要睇清幾項細節：包唔包香港原廠保養、偏遠地區或唐樓上樓費點計、安裝費係咪另計，同埋大件舊電器可唔可以安排法定「四電一腦」免費除舊服務。將所有附加費加埋一齊格價，先係真正嘅到手價。</p>
+
+                <h2>5. 大促前先放購物車記低原價，避免中「先加後減」</h2>
+                <p>每逢雙 11、感謝祭、年尾清貨或月尾大促，唔少網店都會標榜「低至半價」。養成平時見到心水貨就先放購物車或截圖記低原價嘅習慣，配合<a href="/guides/supermarket-tips">超市格價 5 個習慣</a>計好單位價，到大減價當日一對比就知道係真劈價定純粹換個宣傳標語。</p>
+
+                <div class="jb-terms-note">
+                    <p class="mb-2">立即瀏覽最新<a href="/supermarket">超市優惠</a>、<a href="/warehouse">家品開倉</a>及<a href="/others">電器生活著數</a>，落單前格清楚先買。</p>
+                    <a href="/guides" class="jb-more-btn mt-2">← 返回著數攻略</a>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+</body>
+</html>
