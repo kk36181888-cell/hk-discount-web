@@ -110,7 +110,8 @@ public class PageController {
 
     private static String buildMetaDescription(Discount discount) {
         String title = discount.getTitle() == null ? "" : discount.getTitle().trim();
-        String plain = discount.getDescription() == null ? "" : Jsoup.parse(discount.getDescription()).text().replaceAll("\\s+", " ").trim();
+        String cleanedDesc = DescriptionCleaner.stripInternalMarkers(discount.getDescription());
+        String plain = cleanedDesc == null ? "" : Jsoup.parse(cleanedDesc).text().replaceAll("\\s+", " ").trim();
         if (plain.isEmpty()) {
             return "JetsoBanana 最新著數情報：" + title + "。";
         }
