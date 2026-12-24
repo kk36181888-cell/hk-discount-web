@@ -17,6 +17,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
     <meta name="twitter:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
+    <script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
 
@@ -48,6 +49,45 @@
                 <a th:href="@{${currentUrl}(sort='hot', keyword=${searchKeyword})}" th:classappend="${sort == 'hot'} ? 'active' : ''">熱門</a>
             </div>
         </div>
+
+        <!-- 熱門商戶原創 SEO 簡介與相關攻略內連 -->
+        <section th:if="${merchantProfile != null}" class="jb-merchant-intro" aria-label="商戶慳錢貼士">
+            <p class="mb-2" th:text="${merchantProfile.summary}"></p>
+            <a th:href="${merchantProfile.guidePath}" class="jb-merchant-intro-link">
+                <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>
+                延伸閱讀：<span th:text="${merchantProfile.guideLabel}"></span> →
+            </a>
+        </section>
+
+        <!-- 首頁高搜尋量專題入口 -->
+        <div th:if="${grouped == true}" class="jb-quick-topics" role="navigation" aria-label="熱門著數專區">
+            <a href="/ending-soon" class="jb-topic-pill jb-topic-pill-urgent">
+                <span><i class="fa-solid fa-hourglass-half me-1" aria-hidden="true"></i>最後 3 日搶購</span>
+                <span class="jb-topic-count" th:if="${endingSoonCount != null and endingSoonCount > 0}" th:text="${endingSoonCount}">0</span>
+            </a>
+            <a href="/bogo" class="jb-topic-pill jb-topic-pill-accent">
+                <span><i class="fa-solid fa-tags me-1" aria-hidden="true"></i>買一送一／半價</span>
+                <span class="jb-topic-count" th:if="${bogoCount != null and bogoCount > 0}" th:text="${bogoCount}">0</span>
+            </a>
+            <a href="/guides" class="jb-topic-pill">
+                <span><i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>香港慳錢攻略</span>
+            </a>
+        </div>
+
+        <!-- 首頁最新焦點（只顯示有封面圖嘅最新 4 則，方便回頭客 3 秒睇到今日新著數） -->
+        <section th:if="${grouped == true and spotlightDeals != null and !spotlightDeals.isEmpty()}" class="jb-spotlight-section" aria-label="最新焦點著數">
+            <div class="jb-section-head">
+                <h2 class="jb-section-title">
+                    <span>🔥 最新焦點搶先睇</span>
+                </h2>
+                <a href="/ending-soon" class="jb-section-more">睇即將到期 →</a>
+            </div>
+            <div class="row row-cols-2 row-cols-md-4 g-3">
+                <th:block th:each="spot : ${spotlightDeals}">
+                    <th:block th:replace="~{fragments :: dealCard(${spot})}"></th:block>
+                </th:block>
+            </div>
+        </section>
 
         <!-- 首頁按商戶快速跳轉 -->
         <div th:if="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="merchant-chips-wrap">

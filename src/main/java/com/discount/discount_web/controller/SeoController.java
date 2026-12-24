@@ -64,6 +64,8 @@ public class SeoController {
         addUrl(xml, base() + "/dining", today, "0.9");
         addUrl(xml, base() + "/warehouse", today, "0.9");
         addUrl(xml, base() + "/others", today, "0.9");
+        addUrl(xml, base() + "/ending-soon", today, "0.8");
+        addUrl(xml, base() + "/bogo", today, "0.8");
         addUrl(xml, base() + "/faq", today, "0.5");
         addUrl(xml, base() + "/merchants", today, "0.9");
         addUrl(xml, base() + "/privacy", today, "0.5");

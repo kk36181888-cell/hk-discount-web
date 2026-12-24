@@ -131,6 +131,9 @@
                     <button type="button" onclick="shareWhatsApp()" class="jb-share-btn">
                         <i class="fa-brands fa-whatsapp"></i> WhatsApp
                     </button>
+                    <button type="button" onclick="shareThreads()" class="jb-share-btn">
+                        <i class="fa-solid fa-at"></i> Threads
+                    </button>
                     <button type="button" onclick="shareTelegram()" class="jb-share-btn">
                         <i class="fa-brands fa-telegram"></i> Telegram
                     </button>
@@ -173,6 +176,11 @@
             const url = encodeURIComponent(window.location.href);
             const title = encodeURIComponent(document.title);
             window.open('https://api.whatsapp.com/send?text=' + title + '%0A' + url, '_blank', 'noopener,noreferrer');
+        }
+
+        function shareThreads() {
+            const text = encodeURIComponent(document.title + ' ' + window.location.href);
+            window.open('https://www.threads.net/intent/post?text=' + text, '_blank', 'noopener,noreferrer');
         }
 
         function shareTelegram() {

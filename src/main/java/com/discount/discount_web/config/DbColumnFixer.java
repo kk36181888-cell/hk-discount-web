@@ -1,11 +1,15 @@
 package com.discount.discount_web.config;
 
+import com.discount.discount_web.service.DescriptionCleaner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * 🔧 一次性欄位闊度修復 (2026-10-23)
@@ -38,6 +42,29 @@ public class DbColumnFixer implements ApplicationRunner {
         widenToText("additional_images");
         backfillCreatedAt();
         normalizeLegacyMerchantAndTitles();
+        cleanLegacyInternalMarkers();
+    }
+
+    private void cleanLegacyInternalMarkers() {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT id, description FROM discounts WHERE description LIKE '%帖文發佈於%'");
+            int cleanedCount = 0;
+            for (Map<String, Object> row : rows) {
+                Object id = row.get("id");
+                String desc = row.get("description") == null ? null : String.valueOf(row.get("description"));
+                String cleaned = DescriptionCleaner.stripInternalMarkers(desc);
+                if (cleaned != null && !cleaned.equals(desc)) {
+                    jdbcTemplate.update("UPDATE discounts SET description = ? WHERE id = ?", cleaned, id);
+                    cleanedCount++;
+                }
+            }
+            if (cleanedCount > 0) {
+                log.info("已自動清理 {} 筆舊優惠描述內嘅「帖文發佈於」內部標記", cleanedCount);
+            }
+        } catch (Exception e) {
+            log.warn("清理舊優惠內部標記失敗: {}", e.getMessage());
+        }
     }
 
     private void normalizeLegacyMerchantAndTitles() {

@@ -7,6 +7,7 @@ import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
+import com.discount.discount_web.service.DescriptionCleaner;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
 import com.discount.discount_web.service.MerchantNames;
@@ -476,8 +477,9 @@ public class ReviewApiController {
         if (html == null) {
             return null;
         }
+        String stripped = DescriptionCleaner.stripInternalMarkers(html);
         Safelist customSafelist = Safelist.relaxed().addAttributes(":all", "class");
-        return Jsoup.clean(html, customSafelist);
+        return Jsoup.clean(stripped, customSafelist);
     }
 
     private static String asString(Object value) {

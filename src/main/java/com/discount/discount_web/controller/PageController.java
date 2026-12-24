@@ -11,10 +11,12 @@ import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
+import com.discount.discount_web.service.DescriptionCleaner;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
 import com.discount.discount_web.service.MerchantGrouping;
 import com.discount.discount_web.service.MerchantNames;
+import com.discount.discount_web.service.MerchantProfiles;
 import com.discount.discount_web.service.SearchService;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.Cookie;
@@ -108,7 +110,8 @@ public class PageController {
 
     private static String buildMetaDescription(Discount discount) {
         String title = discount.getTitle() == null ? "" : discount.getTitle().trim();
-        String plain = discount.getDescription() == null ? "" : Jsoup.parse(discount.getDescription()).text().replaceAll("\\s+", " ").trim();
+        String cleanedDesc = DescriptionCleaner.stripInternalMarkers(discount.getDescription());
+        String plain = cleanedDesc == null ? "" : Jsoup.parse(cleanedDesc).text().replaceAll("\\s+", " ").trim();
         if (plain.isEmpty()) {
             return "JetsoBanana 最新著數情報：" + title + "。";
         }
@@ -410,6 +413,25 @@ public class PageController {
         // grouped 旗只喺首頁設，分類／搜尋／商戶頁共用同一 template 但保持扁平列表。
         model.addAttribute("grouped", true);
         model.addAttribute("merchantGroups", MerchantGrouping.group(discountPage.getContent(), sort));
+        List<Discount> allContent = discountPage.getContent();
+        long endingSoonCount = allContent.stream()
+                .filter(d -> d.getDaysRemaining() != null && d.getDaysRemaining() <= 3)
+                .count();
+        long bogoCount = allContent.stream()
+                .filter(PageController::isBogoOrHalfPrice)
+                .count();
+        List<Discount> spotlightDeals = new ArrayList<>();
+        for (Discount d : allContent) {
+            if (d.getImageUrl() != null && !d.getImageUrl().isBlank()) {
+                spotlightDeals.add(d);
+                if (spotlightDeals.size() >= 4) {
+                    break;
+                }
+            }
+        }
+        model.addAttribute("endingSoonCount", endingSoonCount);
+        model.addAttribute("bogoCount", bogoCount);
+        model.addAttribute("spotlightDeals", spotlightDeals);
         model.addAttribute("currentUrl", "/");
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
@@ -418,7 +440,88 @@ public class PageController {
         model.addAttribute("pageHeading", "最新著數優惠");
         model.addAttribute("pageHeadingIcon", "fa-solid fa-fire");
         model.addAttribute("canonicalUrl", siteBase() + "/");
+        model.addAttribute("jsonLd", buildHomepageJsonLd());
         return "index";
+    }
+
+    @GetMapping("/ending-soon")
+    public String endingSoon(@RequestParam(defaultValue = "0") int page,
+                             @RequestParam(defaultValue = "latest") String sort,
+                             Model model) {
+        sort = normalizeSort(sort);
+        List<Discount> matched = new ArrayList<>();
+        for (Discount d : discountRepository.findAllPublished()) {
+            if (d.getDaysRemaining() != null && d.getDaysRemaining() <= 3) {
+                matched.add(d);
+            }
+        }
+        if ("hot".equals(sort)) {
+            matched.sort(Comparator.comparingInt(Discount::getViewCount).reversed()
+                    .thenComparing(Comparator.comparing(Discount::getEndDate))
+                    .thenComparing(Comparator.comparing(Discount::getId).reversed()));
+        } else {
+            matched.sort(Comparator.comparing(Discount::getEndDate)
+                    .thenComparing(Comparator.comparing(Discount::getId).reversed()));
+        }
+        Pageable pageable = listPage(page);
+        int start = (int) Math.min(pageable.getOffset(), matched.size());
+        int end = Math.min(start + pageable.getPageSize(), matched.size());
+        model.addAttribute("discountPage", new PageImpl<>(matched.subList(start, end), pageable, matched.size()));
+        model.addAttribute("currentUrl", "/ending-soon");
+        model.addAttribute("searchKeyword", null);
+        model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "最後 3 日搶購・即將到期優惠 - JetsoBanana");
+        model.addAttribute("pageDescription", "一次睇晒全港最後今日及 3 日內即將到期嘅超市、飲食、家電及日用品著數優惠，臨完前把握最後機會。");
+        model.addAttribute("pageHeading", "最後 3 日搶購");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-hourglass-half");
+        model.addAttribute("canonicalUrl", siteBase() + "/ending-soon");
+        return "index";
+    }
+
+    @GetMapping("/bogo")
+    public String bogo(@RequestParam(defaultValue = "0") int page,
+                       @RequestParam(defaultValue = "latest") String sort,
+                       Model model) {
+        sort = normalizeSort(sort);
+        List<Discount> matched = new ArrayList<>();
+        for (Discount d : discountRepository.findAllPublished()) {
+            if (isBogoOrHalfPrice(d)) {
+                matched.add(d);
+            }
+        }
+        if ("hot".equals(sort)) {
+            matched.sort(Comparator.comparingInt(Discount::getViewCount).reversed()
+                    .thenComparing(Comparator.comparing(Discount::getId).reversed()));
+        } else {
+            matched.sort(Comparator.comparing(Discount::getId).reversed());
+        }
+        Pageable pageable = listPage(page);
+        int start = (int) Math.min(pageable.getOffset(), matched.size());
+        int end = Math.min(start + pageable.getPageSize(), matched.size());
+        model.addAttribute("discountPage", new PageImpl<>(matched.subList(start, end), pageable, matched.size()));
+        model.addAttribute("currentUrl", "/bogo");
+        model.addAttribute("searchKeyword", null);
+        model.addAttribute("sort", sort);
+        model.addAttribute("pageTitle", "香港買一送一及半價激抵優惠專區 - JetsoBanana");
+        model.addAttribute("pageDescription", "集中搜羅全港最新買一送一、第二件半價、5 折激減及萬寧出位價著數情報，每日更新。");
+        model.addAttribute("pageHeading", "買一送一／半價專區");
+        model.addAttribute("pageHeadingIcon", "fa-solid fa-tags");
+        model.addAttribute("canonicalUrl", siteBase() + "/bogo");
+        return "index";
+    }
+
+    private static boolean isBogoOrHalfPrice(Discount d) {
+        if (d == null) {
+            return false;
+        }
+        String combined = ((d.getTitle() == null ? "" : d.getTitle()) + " "
+                + (d.getDescription() == null ? "" : d.getDescription())).toLowerCase(Locale.ROOT);
+        for (String kw : List.of("買一送一", "買1送1", "買二送一", "買2送1", "第二件半價", "第2件半價", "半價", "5折", "五折", "50%", "出位價")) {
+            if (combined.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @GetMapping("/search")
@@ -605,69 +708,75 @@ public class PageController {
         return "guides";
     }
 
+    private void addGuideMeta(Model model, String path, String title, String description) {
+        String canonical = siteBase() + path;
+        model.addAttribute("canonicalUrl", canonical);
+        model.addAttribute("jsonLd", buildGuideJsonLd(title, description, canonical));
+    }
+
     @GetMapping("/guides/yuu-stamps")
     public String guideYuu(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/yuu-stamps");
+        addGuideMeta(model, "/guides/yuu-stamps", "點儲 yuu 印花先最抵？", "點儲 yuu 印花先最抵？三個實用習慣幫你唔會嘥咗印花。");
         return "guide-yuu";
     }
 
     @GetMapping("/guides/pns-codes")
     public String guidePns(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/pns-codes");
+        addGuideMeta(model, "/guides/pns-codes", "網購優惠碼點用先唔會用錯？", "網購優惠碼點用先唔會用錯？落單前對清楚入碼位置、門檻計算同有效期。");
         return "guide-pns";
     }
 
     @GetMapping("/guides/supermarket-tips")
     public String guideTips(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/supermarket-tips");
+        addGuideMeta(model, "/guides/supermarket-tips", "超市格價 5 個習慣", "超市格價 5 個習慣：計單位價、睇到期日、比較會員價同原價。");
         return "guide-tips";
     }
 
     @GetMapping("/guides/supermarket-bogo")
     public String guideSupermarketBogo(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/supermarket-bogo");
+        addGuideMeta(model, "/guides/supermarket-bogo", "香港超市買一送一及出位價搶購攻略", "掌握惠康、百佳、優品360、萬寧每週換期節奏、門市與網購價差及囤貨清單。");
         return "guide-supermarket-bogo";
     }
 
     @GetMapping("/guides/fastfood-lunch")
     public String guideFastfoodLunch(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/fastfood-lunch");
+        addGuideMeta(model, "/guides/fastfood-lunch", "香港快餐平日午市 $40 以下慳錢攻略", "整理大家樂、大快活、麥當勞、KFC 及必勝客平日超值餐、App 優惠券與時段貼士。");
         return "guide-fastfood-lunch";
     }
 
     @GetMapping("/guides/mannings-yuu")
     public String guideManningsYuu(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/mannings-yuu");
+        addGuideMeta(model, "/guides/mannings-yuu", "萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略", "一次掌握香港三大高頻優惠週期、yuu 儲分技巧同防伏重點。");
         return "guide-mannings-yuu";
     }
 
     @GetMapping("/guides/credit-card-rebate")
     public String guideCreditCardRebate(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/credit-card-rebate");
+        addGuideMeta(model, "/guides/credit-card-rebate", "香港超市、餐飲與網購信用卡回贈揀卡攻略", "分清簽賬類別、回贈上限、電子錢包條款與會員日疊加技巧，日常消費慳到盡。");
         return "guide-credit-card-rebate";
     }
 
     @GetMapping("/guides/delivery-savings")
     public String guideDeliverySavings(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/delivery-savings");
+        addGuideMeta(model, "/guides/delivery-savings", "香港外賣自取與堂食慳錢攻略（避開加價同運費）", "對比平台標價與門市價差、善用商戶自家 App 自取優惠、避開運費平台費同揀啱時段食得更抵。");
         return "guide-delivery-savings";
     }
 
     @GetMapping("/guides/online-shopping")
     public String guideOnlineShopping(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/online-shopping");
+        addGuideMeta(model, "/guides/online-shopping", "香港網購免運費與湊單慳錢攻略（超市、家電、家品）", "掌握免運門檻、重貨送貨 vs 門市自取、優惠碼疊加次序及網購家電家品防伏重點。");
         return "guide-online-shopping";
     }
 
     @GetMapping("/guides/drugstore-compare")
     public String guideDrugstoreCompare(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/drugstore-compare");
+        addGuideMeta(model, "/guides/drugstore-compare", "屈臣氏、萬寧與藥房買個人護理用品格價攻略", "比較連鎖店會員優惠、贈品回贈、買二件平均價同藥房入貨注意事項。");
         return "guide-drugstore-compare";
     }
 
     @GetMapping("/guides/seasonal-shopping")
     public String guideSeasonalShopping(Model model) {
-        model.addAttribute("canonicalUrl", siteBase() + "/guides/seasonal-shopping");
+        addGuideMeta(model, "/guides/seasonal-shopping", "香港節日辦年貨、盆菜與開倉掃貨時間表攻略", "掌握冬至新年盆菜早鳥期、禮盒入手時機、換季開倉月份與防伏預算技巧。");
         return "guide-seasonal-shopping";
     }
 
@@ -732,6 +841,7 @@ public class PageController {
         model.addAttribute("searchKeyword", null);
         model.addAttribute("sort", sort);
         model.addAttribute("merchantName", canonicalName);
+        model.addAttribute("merchantProfile", MerchantProfiles.find(canonicalName));
         model.addAttribute("pageTitle", canonicalName + " 全部優惠 - JetsoBanana");
         model.addAttribute("pageDescription", "一次睇晒 " + canonicalName + " 最新香港著數優惠情報，每日更新。");
         model.addAttribute("canonicalUrl", siteBase() + "/merchant/" + UriUtils.encodePathSegment(canonicalName, StandardCharsets.UTF_8));
@@ -852,6 +962,36 @@ public class PageController {
                 .append(d.isExpired() ? "Discontinued" : "InStock").append("\"}");
         sb.append("]}");
         return sb.toString();
+    }
+
+    private String buildHomepageJsonLd() {
+        String home = escapeJsonForScript(siteBase() + "/");
+        String searchTarget = escapeJsonForScript(siteBase() + "/search?keyword={search_term_string}");
+        return "{\"@context\":\"https://schema.org\",\"@graph\":["
+                + "{\"@type\":\"WebSite\",\"name\":\"JetsoBanana\",\"alternateName\":\"香港著數導航\",\"url\":\"" + home + "\","
+                + "\"inLanguage\":\"zh-HK\","
+                + "\"potentialAction\":{\"@type\":\"SearchAction\",\"target\":\"" + searchTarget + "\",\"query-input\":\"required name=search_term_string\"}},"
+                + "{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\"}"
+                + "]}";
+    }
+
+    private String buildGuideJsonLd(String title, String description, String canonical) {
+        String home = escapeJsonForScript(siteBase() + "/");
+        String guidesUrl = escapeJsonForScript(siteBase() + "/guides");
+        String escTitle = escapeJsonForScript(title);
+        String escDesc = escapeJsonForScript(description);
+        String escUrl = escapeJsonForScript(canonical);
+        return "{\"@context\":\"https://schema.org\",\"@graph\":["
+                + "{\"@type\":\"BreadcrumbList\",\"itemListElement\":["
+                + "{\"@type\":\"ListItem\",\"position\":1,\"name\":\"首頁\",\"item\":\"" + home + "\"},"
+                + "{\"@type\":\"ListItem\",\"position\":2,\"name\":\"著數攻略\",\"item\":\"" + guidesUrl + "\"},"
+                + "{\"@type\":\"ListItem\",\"position\":3,\"name\":\"" + escTitle + "\",\"item\":\"" + escUrl + "\"}"
+                + "]},"
+                + "{\"@type\":\"Article\",\"headline\":\"" + escTitle + "\",\"description\":\"" + escDesc + "\","
+                + "\"inLanguage\":\"zh-HK\",\"mainEntityOfPage\":\"" + escUrl + "\","
+                + "\"author\":{\"@type\":\"Organization\",\"name\":\"JetsoBanana\"},"
+                + "\"publisher\":{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\"}}"
+                + "]}";
     }
 
     private static String categoryLabel(String category) {
@@ -1298,13 +1438,14 @@ public class PageController {
         return "redirect:/daybuy-hq"; 
     }
 
-    // 🛡️ 描述清洗 choke point：新增／編輯／批准全部行同一套 Jsoup 清洗，唔好俾惡意 HTML 經任何路徑上線
+    // 🛡️ 描述清洗 choke point：新增／編輯／批准全部行同一套清洗，移除內部發佈標記並經 Jsoup 消毒
     private String sanitizeDescription(String html) {
         if (html == null) {
             return null;
         }
+        String stripped = DescriptionCleaner.stripInternalMarkers(html);
         Safelist customSafelist = Safelist.relaxed().addAttributes(":all", "class");
-        return Jsoup.clean(html, customSafelist);
+        return Jsoup.clean(stripped, customSafelist);
     }
 
     private static String trimToNull(String value, int maxLen) {

@@ -988,6 +988,98 @@ body {
 }
 
 /* Footer */
+.jb-quick-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.jb-topic-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--jb-border);
+    background: var(--jb-surface);
+    color: var(--jb-ink);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.jb-topic-pill:hover {
+    transform: translateY(-1px);
+    border-color: var(--jb-ink);
+    color: var(--jb-ink);
+}
+
+.jb-topic-pill-urgent {
+    background: #fff4f2;
+    border-color: #f5c2b8;
+    color: #9e2a1b;
+}
+
+.jb-topic-pill-urgent:hover {
+    border-color: #d94c3a;
+    color: #7d1d11;
+}
+
+.jb-topic-pill-accent {
+    background: var(--jb-accent-soft);
+    border-color: #ebd47a;
+    color: #5a4400;
+}
+
+.jb-topic-pill-accent:hover {
+    border-color: #c9a61a;
+    color: #3d2e00;
+}
+
+.jb-topic-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(23, 23, 23, 0.1);
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.jb-spotlight-section {
+    margin-bottom: 28px;
+}
+
+.jb-merchant-intro {
+    background: var(--jb-surface);
+    border: 1px solid var(--jb-border);
+    border-left: 4px solid var(--jb-accent);
+    border-radius: var(--jb-radius);
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--jb-ink-2);
+}
+
+.jb-merchant-intro-link {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--jb-ink);
+    text-decoration: none;
+}
+
+.jb-merchant-intro-link:hover {
+    text-decoration: underline;
+}
+
 .jb-footer {
     background: #181818;
     color: #d4d4d4;

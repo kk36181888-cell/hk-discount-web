@@ -52,6 +52,9 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     @Query("SELECT d FROM Discount d WHERE d.endDate IS NOT NULL AND d.endDate < :today")
     List<Discount> findExpired(@Param("today") LocalDate today);
 
+    @Query("SELECT d FROM Discount d WHERE d.endDate IS NOT NULL AND d.endDate < :cutoff")
+    List<Discount> findExpiredBefore(@Param("cutoff") LocalDate cutoff);
+
     default List<Discount> findExpired() {
         return findExpired(Discount.todayHk());
     }
