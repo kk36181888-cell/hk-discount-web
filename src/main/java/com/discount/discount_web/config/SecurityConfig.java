@@ -15,9 +15,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            // 🤖 自動入貨 endpoint 豁免 CSRF：佢係俾 GitHub Actions 用密鑰標頭 (X-Ingest-Key) 認證嘅機器對機器呼叫，
-            //    冇瀏覽器 session 亦冇 CSRF token；唔豁免嘅話所有入貨請求都會被 CSRF 擋住 (403)。
-            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/ingest/run"))
+            // 🤖 自動入貨及背景審核 API endpoint 豁免 CSRF：以密鑰標頭 (X-Ingest-Key / X-Review-Key) 認證嘅機器對機器呼叫
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/ingest/run", "/api/review/**"))
 
             // 🛡️ 補齊 Referrer-Policy 同 Permissions-Policy 安全標頭
             .headers(headers -> headers

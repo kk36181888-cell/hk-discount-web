@@ -54,9 +54,22 @@ public class ErrorAlertService {
             lastSent.entrySet().removeIf(e -> now - e.getValue() >= COOLDOWN_MS);
         }
 
-        String text = "[JetsoBanana Alert] " + (message == null ? "" : message);
-        if (text.length() > 1500) {
-            text = text.substring(0, 1500) + "...";
+        sendWebhookPayload("[JetsoBanana Alert] " + (message == null ? "" : message));
+    }
+
+    /** 發送一般審核／系統匯報至 Discord / Slack Webhook（唔受錯誤冷卻限制）。 */
+    public boolean notifyInfo(String message) {
+        if (!isEnabled() || message == null || message.isBlank()) {
+            return false;
+        }
+        sendWebhookPayload(message.trim());
+        return true;
+    }
+
+    private void sendWebhookPayload(String rawText) {
+        String text = rawText == null ? "" : rawText;
+        if (text.length() > 1800) {
+            text = text.substring(0, 1800) + "...";
         }
         String escaped = escapeJson(text);
         String payload = "{\"content\":\"" + escaped + "\",\"text\":\"" + escaped + "\"}";
@@ -71,7 +84,7 @@ public class ErrorAlertService {
                         .build();
                 httpClient.send(req, HttpResponse.BodyHandlers.discarding());
             } catch (Exception e) {
-                log.debug("發送錯誤告警 webhook 失敗: {}", e.getMessage());
+                log.debug("發送 webhook 失敗: {}", e.getMessage());
             }
         });
     }
