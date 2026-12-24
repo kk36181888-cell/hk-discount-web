@@ -3,9 +3,11 @@ package com.discount.discount_web.controller;
 import com.discount.discount_web.model.ContactMessage;
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.model.LoginAttemptRecord;
+import com.discount.discount_web.model.ReviewFeedback;
 import com.discount.discount_web.repository.ContactMessageRepository;
 import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.repository.LoginAttemptRepository;
+import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
@@ -65,6 +67,9 @@ public class PageController {
 
     @Autowired
     private ContactMessageRepository contactMessageRepository;
+
+    @Autowired
+    private ReviewFeedbackRepository reviewFeedbackRepository;
 
     @Autowired(required = false)
     private LoginAttemptRepository loginAttemptRepository;
@@ -1020,6 +1025,7 @@ public class PageController {
         model.addAttribute("noImgCount", noImgCount);
         model.addAttribute("pendingCount", discountRepository.countByStatus("PENDING"));
         model.addAttribute("messageCount", contactMessageRepository.count());
+        model.addAttribute("feedbackCount", reviewFeedbackRepository.countByResolvedFalse());
         model.addAttribute("activePublishedCount", discountRepository.countActivePublished());
         model.addAttribute("currentFilter", filter);
         model.addAttribute("searchQ", q);
@@ -1048,6 +1054,52 @@ public class PageController {
     public String deleteMessage(@PathVariable Long id) {
         contactMessageRepository.deleteById(id);
         return "redirect:/daybuy-hq/messages";
+    }
+
+    // ==========================================
+    // 🤝 AI 共用回饋板（入貨 AI 每輪開工前讀取）
+    // ==========================================
+    @GetMapping("/daybuy-hq/feedback")
+    public String feedbackPage(Model model) {
+        model.addAttribute("activeFeedbacks", reviewFeedbackRepository.findByResolvedFalseOrderByIdDesc());
+        model.addAttribute("allFeedbacks", reviewFeedbackRepository.findAllByOrderByResolvedAscIdDesc());
+        return "feedback";
+    }
+
+    @PostMapping("/daybuy-hq/feedback/add")
+    public String addFeedbackFromUi(@RequestParam(defaultValue = "RULE") String severity,
+                                    @RequestParam(required = false) String merchant,
+                                    @RequestParam(required = false) Long dealId,
+                                    @RequestParam String message) {
+        String cleanMsg = trimToNull(message, 2000);
+        if (cleanMsg != null) {
+            String sev = List.of("RULE", "FIX", "INFO").contains(severity.toUpperCase(Locale.ROOT))
+                    ? severity.toUpperCase(Locale.ROOT)
+                    : "RULE";
+            ReviewFeedback fb = new ReviewFeedback();
+            fb.setSeverity(sev);
+            fb.setMerchant(trimToNull(merchant, 100));
+            fb.setDealId(dealId);
+            fb.setMessage(cleanMsg);
+            fb.setResolved(false);
+            reviewFeedbackRepository.save(fb);
+        }
+        return "redirect:/daybuy-hq/feedback";
+    }
+
+    @PostMapping("/daybuy-hq/feedback/resolve/{id}")
+    public String resolveFeedbackFromUi(@PathVariable Long id) {
+        reviewFeedbackRepository.findById(id).ifPresent(fb -> {
+            fb.setResolved(true);
+            reviewFeedbackRepository.save(fb);
+        });
+        return "redirect:/daybuy-hq/feedback";
+    }
+
+    @PostMapping("/daybuy-hq/feedback/delete/{id}")
+    public String deleteFeedbackFromUi(@PathVariable Long id) {
+        reviewFeedbackRepository.deleteById(id);
+        return "redirect:/daybuy-hq/feedback";
     }
 
     // ==========================================

@@ -2,9 +2,13 @@ package com.discount.discount_web;
 
 import com.discount.discount_web.model.Discount;
 import com.discount.discount_web.repository.DiscountRepository;
+import com.discount.discount_web.repository.ReviewFeedbackRepository;
+import com.discount.discount_web.security.JwtUtil;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -40,12 +44,22 @@ class ReviewApiTest {
     @Autowired
     private DiscountRepository discountRepository;
 
+    @Autowired
+    private ReviewFeedbackRepository reviewFeedbackRepository;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Value("${daybuy.admin.username}")
+    private String adminUsername;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setup() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         discountRepository.deleteAll();
+        reviewFeedbackRepository.deleteAll();
     }
 
     @Test
@@ -160,5 +174,70 @@ class ReviewApiTest {
         mockMvc.perform(delete("/api/review/" + saved.getId())
                         .header(HEADER, KEY))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sharedFeedbackApiAndAdminPageWorkWithKeyAndAdminCookie() throws Exception {
+        // Anonymous request rejected
+        mockMvc.perform(get("/api/review/feedback"))
+                .andExpect(status().isUnauthorized());
+
+        // Create feedback via X-Review-Key
+        String createBody = """
+                {
+                  "severity": "FIX",
+                  "merchant": "豐澤",
+                  "dealId": 742,
+                  "message": "型號必須逐字核對海報原圖，唔好憑記憶估型號。"
+                }
+                """;
+        mockMvc.perform(post("/api/review/feedback")
+                        .header(HEADER, KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(true))
+                .andExpect(jsonPath("$.feedback.severity").value("FIX"))
+                .andExpect(jsonPath("$.feedback.merchant").value("豐澤"));
+
+        Long fbId = reviewFeedbackRepository.findByResolvedFalseOrderByIdDesc().get(0).getId();
+
+        // Readable by X-Review-Key
+        mockMvc.perform(get("/api/review/feedback").header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeCount").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(fbId));
+
+        // Also readable by logged-in admin cookie (for ingestor AI browser session)
+        Cookie adminCookie = new Cookie("DAYBUY_ADMIN_TOKEN", jwtUtil.generateToken(adminUsername));
+        mockMvc.perform(get("/api/review/feedback").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeCount").value(1));
+
+        // Admin HTML view renders feedback and excludes analytics/adsense
+        mockMvc.perform(get("/daybuy-hq/feedback").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("型號必須逐字核對海報原圖")))
+                .andExpect(content().string(not(containsString("adsbygoogle.js"))))
+                .andExpect(content().string(not(containsString("googletagmanager.com"))));
+
+        // Resolve hides from active list, still visible with includeResolved=true
+        mockMvc.perform(post("/api/review/feedback/" + fbId + "/resolve").header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolved").value(true));
+
+        mockMvc.perform(get("/api/review/feedback").header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeCount").value(0))
+                .andExpect(jsonPath("$.items.length()").value(0));
+
+        mockMvc.perform(get("/api/review/feedback").param("includeResolved", "true").header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        // Delete removes completely
+        mockMvc.perform(delete("/api/review/feedback/" + fbId).header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(true));
     }
 }

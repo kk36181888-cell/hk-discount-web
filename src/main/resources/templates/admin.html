@@ -193,6 +193,10 @@
                                     <i class="fa-solid fa-bell me-1"></i>測試告警
                                 </button>
                             </form>
+                            <a href="/daybuy-hq/feedback" class="btn btn-outline-warning btn-sm fw-bold">
+                                <i class="fa-solid fa-comments me-1"></i>AI 回饋
+                                <span class="badge bg-warning text-dark" th:if="${feedbackCount != null and feedbackCount > 0}" th:text="${feedbackCount}">0</span>
+                            </a>
                             <a href="/daybuy-hq/messages" class="btn btn-outline-light btn-sm fw-bold">
                                 <i class="fa-solid fa-envelope me-1"></i>訪客留言
                                 <span class="badge bg-info text-dark" th:if="${messageCount != null and messageCount > 0}" th:text="${messageCount}">0</span>

@@ -1,13 +1,17 @@
 package com.discount.discount_web.controller;
 
 import com.discount.discount_web.model.Discount;
+import com.discount.discount_web.model.ReviewFeedback;
 import com.discount.discount_web.repository.DiscountRepository;
+import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
 import com.discount.discount_web.service.MerchantNames;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 import org.slf4j.Logger;
@@ -38,9 +42,16 @@ public class ReviewApiController {
     private static final Logger log = LoggerFactory.getLogger(ReviewApiController.class);
     private static final Set<String> VALID_CATEGORIES = Set.of("supermarket", "dining", "warehouse", "others");
     private static final Set<String> VALID_STATUSES = Set.of("PENDING", "PUBLISHED");
+    private static final Set<String> VALID_SEVERITIES = Set.of("RULE", "FIX", "INFO");
 
     @Autowired
     private DiscountRepository discountRepository;
+
+    @Autowired
+    private ReviewFeedbackRepository reviewFeedbackRepository;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @Autowired
     private ImageRehostService imageRehostService;
@@ -53,6 +64,26 @@ public class ReviewApiController {
 
     @Value("${daybuy.review.key:}")
     private String reviewKey;
+
+    @Value("${daybuy.admin.username}")
+    private String adminUsername;
+
+    private boolean hasValidAdminCookie(HttpServletRequest request) {
+        if (request == null || request.getCookies() == null) {
+            return false;
+        }
+        for (Cookie cookie : request.getCookies()) {
+            if ("DAYBUY_ADMIN_TOKEN".equals(cookie.getName())) {
+                try {
+                    String subject = jwtUtil.validateTokenAndGetUsername(cookie.getValue());
+                    return JwtUtil.constantTimeEquals(adminUsername, subject);
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
 
     private ResponseEntity<Map<String, Object>> authorize(String providedKey) {
         if (reviewKey == null || reviewKey.isBlank()) {
@@ -294,6 +325,129 @@ public class ReviewApiController {
         }
         boolean sent = errorAlertService.notifyInfo(message);
         return ResponseEntity.ok(Map.of("sent", sent));
+    }
+
+    /**
+     * 🤝 共用回饋接口：支援以 X-Review-Key 或已登入嘅 DAYBUY_ADMIN_TOKEN cookie 讀取，
+     * 讓入貨 AI 喺既有後台登入狀態下即可直接拉取最新審核回饋與規則。
+     */
+    @GetMapping("/feedback")
+    public ResponseEntity<Map<String, Object>> listFeedback(
+            @RequestHeader(value = "X-Review-Key", required = false) String providedKey,
+            @RequestParam(defaultValue = "false") boolean includeResolved,
+            HttpServletRequest request) {
+
+        boolean keyOk = reviewKey != null && !reviewKey.isBlank() && JwtUtil.constantTimeEquals(reviewKey, providedKey);
+        boolean adminOk = hasValidAdminCookie(request);
+        if (!keyOk && !adminOk) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "unauthorized: X-Review-Key header or admin session required"));
+        }
+
+        List<ReviewFeedback> rows = includeResolved
+                ? reviewFeedbackRepository.findAllByOrderByResolvedAscIdDesc()
+                : reviewFeedbackRepository.findByResolvedFalseOrderByIdDesc();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (ReviewFeedback fb : rows) {
+            items.add(toFeedbackDto(fb));
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("activeCount", reviewFeedbackRepository.countByResolvedFalse());
+        body.put("items", items);
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/feedback")
+    public ResponseEntity<Map<String, Object>> addFeedback(
+            @RequestHeader(value = "X-Review-Key", required = false) String providedKey,
+            @RequestBody Map<String, Object> payload) {
+
+        ResponseEntity<Map<String, Object>> authError = authorize(providedKey);
+        if (authError != null) {
+            return authError;
+        }
+
+        String message = trimToNull(asString(payload.get("message")), 2000);
+        if (message == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "message is required"));
+        }
+        String rawSeverity = trimToNull(asString(payload.get("severity")), 20);
+        String severity = (rawSeverity != null && VALID_SEVERITIES.contains(rawSeverity.toUpperCase()))
+                ? rawSeverity.toUpperCase()
+                : "FIX";
+        String merchant = trimToNull(asString(payload.get("merchant")), 100);
+        Long dealId = null;
+        if (payload.get("dealId") != null && !String.valueOf(payload.get("dealId")).isBlank()) {
+            try {
+                dealId = Long.parseLong(String.valueOf(payload.get("dealId")).trim());
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("error", "invalid dealId"));
+            }
+        }
+
+        ReviewFeedback fb = new ReviewFeedback();
+        fb.setSeverity(severity);
+        fb.setMerchant(merchant);
+        fb.setDealId(dealId);
+        fb.setMessage(message);
+        fb.setResolved(false);
+        ReviewFeedback saved = reviewFeedbackRepository.save(fb);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("created", true);
+        body.put("feedback", toFeedbackDto(saved));
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/feedback/{id}/resolve")
+    public ResponseEntity<Map<String, Object>> resolveFeedback(
+            @RequestHeader(value = "X-Review-Key", required = false) String providedKey,
+            @PathVariable Long id) {
+
+        ResponseEntity<Map<String, Object>> authError = authorize(providedKey);
+        if (authError != null) {
+            return authError;
+        }
+
+        ReviewFeedback fb = reviewFeedbackRepository.findById(id).orElse(null);
+        if (fb == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "feedback not found", "id", id));
+        }
+        fb.setResolved(true);
+        reviewFeedbackRepository.save(fb);
+        return ResponseEntity.ok(Map.of("resolved", true, "id", id));
+    }
+
+    @DeleteMapping("/feedback/{id}")
+    public ResponseEntity<Map<String, Object>> deleteFeedback(
+            @RequestHeader(value = "X-Review-Key", required = false) String providedKey,
+            @PathVariable Long id) {
+
+        ResponseEntity<Map<String, Object>> authError = authorize(providedKey);
+        if (authError != null) {
+            return authError;
+        }
+
+        if (!reviewFeedbackRepository.existsById(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "feedback not found", "id", id));
+        }
+        reviewFeedbackRepository.deleteById(id);
+        return ResponseEntity.ok(Map.of("deleted", true, "id", id));
+    }
+
+    private static Map<String, Object> toFeedbackDto(ReviewFeedback fb) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", fb.getId());
+        m.put("severity", fb.getSeverity());
+        m.put("merchant", fb.getMerchant());
+        m.put("dealId", fb.getDealId());
+        m.put("message", fb.getMessage());
+        m.put("resolved", fb.isResolved());
+        m.put("createdAt", fb.getCreatedAt() != null ? fb.getCreatedAt().toString() : null);
+        return m;
     }
 
     private static Map<String, Object> toDto(Discount d) {
