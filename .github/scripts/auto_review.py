@@ -58,7 +58,10 @@ def http_json(
     payload: dict[str, Any] | None = None,
     timeout: int = 40,
 ) -> dict[str, Any]:
-    req_headers = {"Accept": "application/json"}
+    req_headers = {
+        "Accept": "application/json",
+        "User-Agent": "JetsoBanana-AutoReview/1.0",
+    }
     if headers:
         req_headers.update(headers)
     data = None
@@ -68,7 +71,25 @@ def http_json(
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8")
-        return json.loads(raw) if raw.strip() else {}
+        if not raw.strip():
+            return {}
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"Non-JSON HTTP {resp.status} from {url}: {raw[:240]!r}") from e
+
+
+def parse_llm_json(text: str) -> dict[str, Any]:
+    s = (text or "").strip()
+    if s.startswith("```"):
+        s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s, flags=re.S).strip()
+    try:
+        return json.loads(s)
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", s, flags=re.S)
+        if m:
+            return json.loads(m.group(0))
+        raise RuntimeError(f"LLM returned non-JSON text: {s[:240]!r}")
 
 
 def review_api(
@@ -119,9 +140,7 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
                 raise RuntimeError(f"No candidates returned from {model}")
             text_parts = candidates[0].get("content", {}).get("parts") or []
             text = "".join(p.get("text", "") for p in text_parts).strip()
-            if text.startswith("```"):
-                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.S).strip()
-            return json.loads(text)
+            return parse_llm_json(text)
         except urllib.error.HTTPError as e:
             err_body = ""
             try:
@@ -159,23 +178,25 @@ def call_github_models_json(
             "model": model,
             "messages": [{"role": "user", "content": content}],
             "temperature": 0.1,
-            "response_format": {"type": "json_object"},
+            "max_tokens": 1200,
         }
         try:
             resp = http_json(
                 "POST",
                 url,
-                headers={"Authorization": f"Bearer {GITHUB_TOKEN}"},
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "Authorization": f"Bearer {GITHUB_TOKEN}",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                },
                 payload=body,
                 timeout=60,
             )
             choices = resp.get("choices") or []
             if not choices:
-                raise RuntimeError(f"No choices returned from GitHub Model {model}")
+                raise RuntimeError(f"No choices returned from GitHub Model {model}: {str(resp)[:200]}")
             text = str(choices[0].get("message", {}).get("content", "")).strip()
-            if text.startswith("```"):
-                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.S).strip()
-            return json.loads(text)
+            return parse_llm_json(text)
         except urllib.error.HTTPError as e:
             err_body = ""
             try:
