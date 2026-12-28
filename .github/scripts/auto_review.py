@@ -29,13 +29,17 @@ from typing import Any
 BASE_URL = os.environ.get("SITE_BASE_URL", "https://jetsobanana.com").rstrip("/")
 REVIEW_API_KEY = os.environ.get("REVIEW_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 FORCE_SOCIAL = os.environ.get("FORCE_SOCIAL", "false").strip().lower() == "true"
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
 HK_TZ = datetime.timezone(datetime.timedelta(hours=8))
 GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
-GITHUB_VISION_MODELS = ("openai/gpt-4o-mini", "openai/gpt-4o")
+OPENROUTER_VISION_MODELS = (
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+)
 ALLOWED_PATCH_FIELDS = {
     "title",
     "merchant",
@@ -157,10 +161,10 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
     raise last_err or RuntimeError("All Gemini models failed")
 
 
-def call_github_models_json(
+def call_openrouter_json(
     prompt: str, image_mime: str | None = None, image_b64: str | None = None
 ) -> dict[str, Any]:
-    url = "https://models.github.ai/inference/chat/completions"
+    url = "https://openrouter.ai/api/v1/chat/completions"
     if image_mime and image_b64:
         content: Any = [
             {"type": "text", "text": prompt},
@@ -173,7 +177,7 @@ def call_github_models_json(
         content = prompt
 
     last_err: Exception | None = None
-    for model in GITHUB_VISION_MODELS:
+    for model in OPENROUTER_VISION_MODELS:
         body = {
             "model": model,
             "messages": [{"role": "user", "content": content}],
@@ -185,16 +189,16 @@ def call_github_models_json(
                 "POST",
                 url,
                 headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {GITHUB_TOKEN}",
-                    "X-GitHub-Api-Version": "2022-11-28",
+                    "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                    "HTTP-Referer": BASE_URL,
+                    "X-Title": "JetsoBanana Auto-Review",
                 },
                 payload=body,
-                timeout=60,
+                timeout=75,
             )
             choices = resp.get("choices") or []
             if not choices:
-                raise RuntimeError(f"No choices returned from GitHub Model {model}: {str(resp)[:200]}")
+                raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
             text = str(choices[0].get("message", {}).get("content", "")).strip()
             return parse_llm_json(text)
         except urllib.error.HTTPError as e:
@@ -203,14 +207,14 @@ def call_github_models_json(
                 err_body = e.read().decode("utf-8", errors="replace")[:300]
             except Exception:
                 pass
-            last_err = RuntimeError(f"GitHub Model {model} HTTP {e.code}: {err_body}")
-            if e.code in (404, 429, 500, 503):
+            last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
+            if e.code in (400, 404, 429, 500, 502, 503):
                 continue
             raise last_err
         except Exception as e:
             last_err = e
             continue
-    raise last_err or RuntimeError("All GitHub Models failed")
+    raise last_err or RuntimeError("All OpenRouter free vision models failed")
 
 
 def call_llm_json(
@@ -222,9 +226,9 @@ def call_llm_json(
             parts.append({"inlineData": {"mimeType": image_mime, "data": image_b64}})
         parts.append({"text": prompt})
         return call_gemini_json(parts)
-    if GITHUB_TOKEN:
-        return call_github_models_json(prompt, image_mime=image_mime, image_b64=image_b64)
-    raise RuntimeError("Neither GEMINI_API_KEY nor GITHUB_TOKEN is configured")
+    if OPENROUTER_API_KEY:
+        return call_openrouter_json(prompt, image_mime=image_mime, image_b64=image_b64)
+    raise RuntimeError("Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured")
 def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
     mime_type, img_b64 = download_image(deal["imageUrl"])
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（QA）。今日香港日期係 {today_hk}。
@@ -356,11 +360,11 @@ def main() -> int:
     if not REVIEW_API_KEY:
         print("ERROR: REVIEW_API_KEY is not configured.", file=sys.stderr)
         return 1
-    if not GEMINI_API_KEY and not GITHUB_TOKEN:
-        print("ERROR: Neither GEMINI_API_KEY nor GITHUB_TOKEN is configured.", file=sys.stderr)
+    if not GEMINI_API_KEY and not OPENROUTER_API_KEY:
+        print("ERROR: Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured.", file=sys.stderr)
         return 1
 
-    provider = "Gemini API" if GEMINI_API_KEY else "GitHub Models (openai/gpt-4o-mini)"
+    provider = "Gemini API" if GEMINI_API_KEY else "OpenRouter Free Vision (google/gemma-4-31b-it:free)"
     print(f"Using vision QA provider: {provider}")
 
     now_hk = datetime.datetime.now(HK_TZ)
