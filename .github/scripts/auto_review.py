@@ -182,7 +182,8 @@ def call_openrouter_json(
             "model": model,
             "messages": [{"role": "user", "content": content}],
             "temperature": 0.1,
-            "max_tokens": 1200,
+            "max_tokens": 4096,
+            "reasoning": {"effort": "low"},
         }
         try:
             resp = http_json(
@@ -194,12 +195,21 @@ def call_openrouter_json(
                     "X-Title": "JetsoBanana Auto-Review",
                 },
                 payload=body,
-                timeout=75,
+                timeout=90,
             )
             choices = resp.get("choices") or []
             if not choices:
                 raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
-            text = str(choices[0].get("message", {}).get("content", "")).strip()
+            msg = choices[0].get("message") or {}
+            raw_text = msg.get("content")
+            if isinstance(raw_text, list):
+                raw_text = "".join(
+                    str(part.get("text", "")) for part in raw_text if isinstance(part, dict)
+                )
+            text = (raw_text or "").strip()
+            if not text:
+                raise RuntimeError(f"Empty content from {model} (finish_reason={choices[0].get('finish_reason')})")
+            print(f"OpenRouter model succeeded: {model}")
             return parse_llm_json(text)
         except urllib.error.HTTPError as e:
             err_body = ""
@@ -208,11 +218,13 @@ def call_openrouter_json(
             except Exception:
                 pass
             last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
+            print(f"Model {model} failed: {last_err}", file=sys.stderr)
             if e.code in (400, 404, 429, 500, 502, 503):
                 continue
             raise last_err
         except Exception as e:
             last_err = e
+            print(f"Model {model} failed: {e}", file=sys.stderr)
             continue
     raise last_err or RuntimeError("All OpenRouter free vision models failed")
 
