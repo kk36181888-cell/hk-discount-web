@@ -42,6 +42,6 @@ jobs:
         env:
           REVIEW_API_KEY: ${{ secrets.REVIEW_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           FORCE_SOCIAL: ${{ inputs.force_social || 'false' }}
         run: python3 .github/scripts/auto_review.py
