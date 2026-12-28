@@ -1,0 +1,42 @@
+name: Cloud Auto Review
+
+# 24/7 雲端全自動審核與批核（唔靠個人電腦開機）
+# 每日 08:30 / 13:30 / 18:30 / 23:30 HKT（= 00:30 / 05:30 / 10:30 / 15:30 UTC）
+on:
+  schedule:
+    - cron: "30 0,5,10,15 * * *"
+  workflow_dispatch:
+    inputs:
+      force_social:
+        description: "強制生成「今日精選 3 大著數」社交短帖草稿並推送至 Discord"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: jetsobanana-cloud-auto-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wake up Render service
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://jetsobanana.com/healthz || true)
+            echo "wake attempt $i -> HTTP $code"
+            if [ "$code" = "200" ]; then break; fi
+            sleep 15
+          done
+
+      - name: Run 24/7 Gemini Vision QA review
+        env:
+          REVIEW_API_KEY: ${{ secrets.REVIEW_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORCE_SOCIAL: ${{ inputs.force_social || 'false' }}
+        run: python3 .github/scripts/auto_review.py
