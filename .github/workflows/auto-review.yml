@@ -13,6 +13,10 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+  models: read
+
 concurrency:
   group: jetsobanana-cloud-auto-review
   cancel-in-progress: false
@@ -34,9 +38,10 @@ jobs:
             sleep 15
           done
 
-      - name: Run 24/7 Gemini Vision QA review
+      - name: Run 24/7 Cloud Vision QA review
         env:
           REVIEW_API_KEY: ${{ secrets.REVIEW_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_SOCIAL: ${{ inputs.force_social || 'false' }}
         run: python3 .github/scripts/auto_review.py
