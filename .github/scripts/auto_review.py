@@ -29,11 +29,13 @@ from typing import Any
 BASE_URL = os.environ.get("SITE_BASE_URL", "https://jetsobanana.com").rstrip("/")
 REVIEW_API_KEY = os.environ.get("REVIEW_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 FORCE_SOCIAL = os.environ.get("FORCE_SOCIAL", "false").strip().lower() == "true"
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
 HK_TZ = datetime.timezone(datetime.timedelta(hours=8))
 GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+GITHUB_VISION_MODELS = ("openai/gpt-4o-mini", "openai/gpt-4o")
 ALLOWED_PATCH_FIELDS = {
     "title",
     "merchant",
@@ -136,6 +138,72 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
     raise last_err or RuntimeError("All Gemini models failed")
 
 
+def call_github_models_json(
+    prompt: str, image_mime: str | None = None, image_b64: str | None = None
+) -> dict[str, Any]:
+    url = "https://models.github.ai/inference/chat/completions"
+    if image_mime and image_b64:
+        content: Any = [
+            {"type": "text", "text": prompt},
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{image_mime};base64,{image_b64}"},
+            },
+        ]
+    else:
+        content = prompt
+
+    last_err: Exception | None = None
+    for model in GITHUB_VISION_MODELS:
+        body = {
+            "model": model,
+            "messages": [{"role": "user", "content": content}],
+            "temperature": 0.1,
+            "response_format": {"type": "json_object"},
+        }
+        try:
+            resp = http_json(
+                "POST",
+                url,
+                headers={"Authorization": f"Bearer {GITHUB_TOKEN}"},
+                payload=body,
+                timeout=60,
+            )
+            choices = resp.get("choices") or []
+            if not choices:
+                raise RuntimeError(f"No choices returned from GitHub Model {model}")
+            text = str(choices[0].get("message", {}).get("content", "")).strip()
+            if text.startswith("```"):
+                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.S).strip()
+            return json.loads(text)
+        except urllib.error.HTTPError as e:
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            last_err = RuntimeError(f"GitHub Model {model} HTTP {e.code}: {err_body}")
+            if e.code in (404, 429, 500, 503):
+                continue
+            raise last_err
+        except Exception as e:
+            last_err = e
+            continue
+    raise last_err or RuntimeError("All GitHub Models failed")
+
+
+def call_llm_json(
+    prompt: str, image_mime: str | None = None, image_b64: str | None = None
+) -> dict[str, Any]:
+    if GEMINI_API_KEY:
+        parts: list[dict[str, Any]] = []
+        if image_mime and image_b64:
+            parts.append({"inlineData": {"mimeType": image_mime, "data": image_b64}})
+        parts.append({"text": prompt})
+        return call_gemini_json(parts)
+    if GITHUB_TOKEN:
+        return call_github_models_json(prompt, image_mime=image_mime, image_b64=image_b64)
+    raise RuntimeError("Neither GEMINI_API_KEY nor GITHUB_TOKEN is configured")
 def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
     mime_type, img_b64 = download_image(deal["imageUrl"])
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（QA）。今日香港日期係 {today_hk}。
@@ -173,11 +241,7 @@ def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any
   "feedback_for_od": ""
 }}"""
 
-    parts = [
-        {"inlineData": {"mimeType": mime_type, "data": img_b64}},
-        {"text": prompt},
-    ]
-    return call_gemini_json(parts)
+    return call_llm_json(prompt, image_mime=mime_type, image_b64=img_b64)
 
 
 def sanitize_patch(raw_patch: Any) -> dict[str, Any]:
@@ -231,7 +295,7 @@ def generate_social_draft(deals: list[dict[str, Any]], today_hk: str) -> str:
 
 請只輸出 JSON：
 {{"post": "完整可直接複製發佈嘅短帖文字"}}"""
-    res = call_gemini_json([{"text": prompt}])
+    res = call_llm_json(prompt)
     return str(res.get("post", "")).strip()
 
 
@@ -271,9 +335,12 @@ def main() -> int:
     if not REVIEW_API_KEY:
         print("ERROR: REVIEW_API_KEY is not configured.", file=sys.stderr)
         return 1
-    if not GEMINI_API_KEY:
-        print("ERROR: GEMINI_API_KEY is not configured.", file=sys.stderr)
+    if not GEMINI_API_KEY and not GITHUB_TOKEN:
+        print("ERROR: Neither GEMINI_API_KEY nor GITHUB_TOKEN is configured.", file=sys.stderr)
         return 1
+
+    provider = "Gemini API" if GEMINI_API_KEY else "GitHub Models (openai/gpt-4o-mini)"
+    print(f"Using vision QA provider: {provider}")
 
     now_hk = datetime.datetime.now(HK_TZ)
     today_hk = now_hk.strftime("%Y-%m-%d")
