@@ -13,13 +13,13 @@
     <meta name="description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}">
     <meta property="og:title" th:content="${discount.title} + ' - JetsoBanana'" />
     <meta property="og:description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}" />
-    <meta property="og:image" th:if="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl)}" th:content="${discount.imageUrl}" />
+    <meta property="og:image" th:content="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl) ? discount.imageUrl : defaultOgImage}" />
     <meta property="og:type" content="article" />
     <meta property="og:url" th:content="${canonicalUrl != null ? canonicalUrl : 'https://jetsobanana.com/discount/' + discount.id}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" th:content="${discount.title} + ' - JetsoBanana'" />
     <meta name="twitter:description" th:content="${metaDescription != null ? metaDescription : 'JetsoBanana 最新著數情報：' + discount.title}" />
-    <meta name="twitter:image" th:if="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl)}" th:content="${discount.imageUrl}" />
+    <meta name="twitter:image" th:content="${discount.imageUrl != null and !#strings.isEmpty(discount.imageUrl) ? discount.imageUrl : defaultOgImage}" />
     <script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,8 +38,8 @@
 
     <main class="container mb-5 flex-grow-1">
         <div class="jb-article-wrap">
-            <!-- 簡潔麵包屑，取代兩行紅黑藥丸 badge -->
-            <div class="jb-breadcrumb">
+            <!-- 語意化麵包屑導航 -->
+            <nav class="jb-breadcrumb" aria-label="breadcrumb">
                 <a href="/">首頁</a>
                 <th:block th:if="${discount.category != null}">
                     <span class="sep">/</span>
@@ -52,7 +52,7 @@
                     <span class="sep">/</span>
                     <a th:href="@{/merchant/{name}(name=${discount.merchantDisplay})}" th:text="${discount.merchantDisplay}">商戶</a>
                 </th:block>
-            </div>
+            </nav>
 
             <article class="jb-article">
                 <h1 class="jb-article-title" th:text="${discount.title}">優惠標題</h1>
@@ -69,6 +69,7 @@
                     <span class="jb-pill jb-pill-urgent" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining == 0}">最後今日</span>
                     <span class="jb-pill jb-pill-urgent" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining != null and discount.daysRemaining > 0 and discount.daysRemaining <= 3}" th:text="'剩 ' + ${discount.daysRemaining} + ' 日'"></span>
                     <span class="jb-pill jb-pill-date" th:if="${discount.endDate != null and !discount.expired and discount.daysRemaining != null and discount.daysRemaining > 3}" th:text="'剩 ' + ${discount.daysRemaining} + ' 日'"></span>
+                    <span class="text-muted" style="font-size: 0.82rem;" th:if="${discount.updatedDate != null}" th:text="'更新：' + ${#temporals.format(discount.updatedDate, 'yyyy-MM-dd')}"></span>
                     <span class="ms-auto text-muted" style="font-size: 0.82rem;" th:if="${discount.viewCount > 0}" th:text="'瀏覽 ' + ${discount.viewCount} + ' 次'"></span>
                 </div>
 
@@ -111,7 +112,7 @@
 
                 <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
                 <div class="mb-4" th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}">
-                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener noreferrer" class="jb-cta-primary">
+                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener noreferrer" class="jb-cta-primary" onclick="trackOutboundClick(this.href)">
                         <span>去原帖睇詳情</span>
                         <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
                     </a>
@@ -125,8 +126,11 @@
                     </p>
                 </div>
 
-                <!-- 多渠道分享列（WhatsApp / Telegram / 複製連結 / 返回） -->
+                <!-- 收藏與多渠道分享列（收藏 / WhatsApp / Threads / Telegram / 複製連結 / 返回） -->
                 <div class="jb-share-bar">
+                    <button type="button" id="saveDealBtn" onclick="toggleSaveDeal()" class="jb-share-btn">
+                        <i class="fa-regular fa-bookmark"></i> 收藏
+                    </button>
                     <span class="jb-share-label">分享：</span>
                     <button type="button" onclick="shareWhatsApp()" class="jb-share-btn">
                         <i class="fa-brands fa-whatsapp"></i> WhatsApp
@@ -140,14 +144,20 @@
                     <button type="button" id="copyLinkBtn" onclick="copyDealLink()" class="jb-share-btn">
                         <i class="fa-regular fa-copy"></i> 複製連結
                     </button>
+                    <a th:if="${telegramChannelUrl != null and !telegramChannelUrl.isEmpty()}"
+                       th:href="${telegramChannelUrl}" target="_blank" rel="noopener noreferrer"
+                       class="jb-share-btn jb-share-btn-telegram"
+                       onclick="jbTrack('telegram_join_click', { location: 'detail_share_bar' })">
+                        <i class="fa-brands fa-telegram"></i> 追蹤頻道
+                    </a>
                     <a href="/" class="jb-share-btn ms-auto">返回列表</a>
                 </div>
             </article>
 
-            <!-- 相關／其他最新著數（解決詳情頁死胡同，學 Jetso Today / GetJetso 留客動線） -->
+            <!-- 相關／其他最新著數（優先同商戶 → 同分類 → 最新補位） -->
             <section class="jb-related-wrap" th:if="${relatedDiscounts != null and !relatedDiscounts.isEmpty()}">
-                <h2 class="jb-related-heading">其他最新著數</h2>
-                <div class="row row-cols-1 row-cols-sm-3 g-3">
+                <h2 class="jb-related-heading">相關及最新著數</h2>
+                <div class="row row-cols-2 row-cols-sm-3 g-2 g-sm-3">
                     <th:block th:each="rel : ${relatedDiscounts}">
                         <th:block th:replace="~{fragments :: dealCard(${rel})}"></th:block>
                     </th:block>
@@ -171,38 +181,111 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
+    <script th:inline="javascript">
+        const CURRENT_DEAL = {
+            id: /*[[${discount.id}]]*/ 0,
+            title: /*[[${discount.title}]]*/ '',
+            merchant: /*[[${discount.merchantDisplay != null ? discount.merchantDisplay : ''}]]*/ '',
+            imageUrl: /*[[${discount.cardImageUrl != null ? discount.cardImageUrl : ''}]]*/ '',
+            endDate: /*[[${discount.endDate != null ? discount.endDate.toString() : ''}]]*/ ''
+        };
+        const SAVED_KEY = 'jb_saved_deals';
+
+        function buildShareUrl(source) {
+            try {
+                const u = new URL(window.location.href);
+                u.searchParams.set('utm_source', source);
+                u.searchParams.set('utm_medium', 'social');
+                u.searchParams.set('utm_campaign', 'deal_share');
+                return u.toString();
+            } catch (e) {
+                return window.location.href;
+            }
+        }
+
+        function trackOutboundClick(href) {
+            if (typeof window.jbTrack === 'function') {
+                window.jbTrack('outbound_click', {
+                    deal_id: String(CURRENT_DEAL.id),
+                    merchant: CURRENT_DEAL.merchant,
+                    link_url: href
+                });
+            }
+        }
+
         function shareWhatsApp() {
-            const url = encodeURIComponent(window.location.href);
+            const url = encodeURIComponent(buildShareUrl('whatsapp'));
             const title = encodeURIComponent(document.title);
+            if (typeof window.jbTrack === 'function') window.jbTrack('share', { method: 'whatsapp', item_id: String(CURRENT_DEAL.id) });
             window.open('https://api.whatsapp.com/send?text=' + title + '%0A' + url, '_blank', 'noopener,noreferrer');
         }
 
         function shareThreads() {
-            const text = encodeURIComponent(document.title + ' ' + window.location.href);
+            const text = encodeURIComponent(document.title + ' ' + buildShareUrl('threads'));
+            if (typeof window.jbTrack === 'function') window.jbTrack('share', { method: 'threads', item_id: String(CURRENT_DEAL.id) });
             window.open('https://www.threads.net/intent/post?text=' + text, '_blank', 'noopener,noreferrer');
         }
 
         function shareTelegram() {
-            const url = encodeURIComponent(window.location.href);
+            const url = encodeURIComponent(buildShareUrl('telegram'));
             const title = encodeURIComponent(document.title);
+            if (typeof window.jbTrack === 'function') window.jbTrack('share', { method: 'telegram', item_id: String(CURRENT_DEAL.id) });
             window.open('https://t.me/share/url?url=' + url + '&text=' + title, '_blank', 'noopener,noreferrer');
         }
 
         function copyDealLink() {
+            const shareUrl = buildShareUrl('copy');
             const btn = document.getElementById('copyLinkBtn');
+            if (typeof window.jbTrack === 'function') window.jbTrack('share', { method: 'copy', item_id: String(CURRENT_DEAL.id) });
             const done = function () {
                 btn.textContent = '已複製連結';
                 setTimeout(function () { btn.innerHTML = '<i class="fa-regular fa-copy"></i> 複製連結'; }, 2000);
             };
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(window.location.href).then(done).catch(function () {
-                    window.prompt('請複製以下連結：', window.location.href);
+                navigator.clipboard.writeText(shareUrl).then(done).catch(function () {
+                    window.prompt('請複製以下連結：', shareUrl);
                 });
             } else {
-                window.prompt('請複製以下連結：', window.location.href);
+                window.prompt('請複製以下連結：', shareUrl);
             }
         }
+
+        function loadSavedDeals() {
+            try {
+                const raw = localStorage.getItem(SAVED_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function renderSaveButton() {
+            const btn = document.getElementById('saveDealBtn');
+            if (!btn) return;
+            const saved = loadSavedDeals().some(function (item) { return String(item.id) === String(CURRENT_DEAL.id); });
+            btn.classList.toggle('is-saved', saved);
+            btn.innerHTML = saved
+                ? '<i class="fa-solid fa-bookmark"></i> 已收藏'
+                : '<i class="fa-regular fa-bookmark"></i> 收藏';
+        }
+
+        function toggleSaveDeal() {
+            const list = loadSavedDeals();
+            const idx = list.findIndex(function (item) { return String(item.id) === String(CURRENT_DEAL.id); });
+            if (idx >= 0) {
+                list.splice(idx, 1);
+            } else {
+                list.unshift(Object.assign({ savedAt: new Date().toISOString().slice(0, 10) }, CURRENT_DEAL));
+                if (typeof window.jbTrack === 'function') {
+                    window.jbTrack('save_deal', { deal_id: String(CURRENT_DEAL.id), merchant: CURRENT_DEAL.merchant });
+                }
+            }
+            try { localStorage.setItem(SAVED_KEY, JSON.stringify(list.slice(0, 100))); } catch (e) {}
+            renderSaveButton();
+        }
+
+        renderSaveButton();
 
         function openImageModal(imgSrc) {
             const container = document.getElementById('modalImageContainer');

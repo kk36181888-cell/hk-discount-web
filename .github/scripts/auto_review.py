@@ -31,6 +31,8 @@ BASE_URL = os.environ.get("SITE_BASE_URL", "https://jetsobanana.com").rstrip("/"
 REVIEW_API_KEY = os.environ.get("REVIEW_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 FORCE_SOCIAL = os.environ.get("FORCE_SOCIAL", "false").strip().lower() == "true"
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
@@ -380,9 +382,10 @@ def call_llm_json(
 def audit_deal_text_fallback(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（純文字備援 QA，封面圖已確認正常可讀取但視覺模型暫時限流）。今日香港日期係 {today_hk}。
 請審核下面呢筆待審優惠草稿，判斷應該：
-- "approve"（明顯係真實優惠、未過期、商戶名同標題格式企理、無內部日期標記，直接批核上架）
-- "update_and_approve"（係真優惠，但商戶名唔標準、空泛標題、分類錯、或 description/promoPeriod 殘留「原帖於 YYYY-MM-DD 發佈／帖文發佈於」內部字眼；請喺 patch 寫出修正後欄位再批核）
-- "delete"（已經過期、純正價新品無任何折扣／贈品／會員價優惠、常規服務介紹無折扣，或明顯過時節日正價推廣）
+- "approve"（非常肯定係真實、未過期、無複雜型號價目表風險、商戶名同標題格式企理、無內部日期標記）
+- "update_and_approve"（明顯係真實簡單優惠，但商戶名唔標準、分類錯、或 description/promoPeriod 殘留「原帖於 YYYY-MM-DD 發佈／帖文發佈於」內部字眼）
+- "defer"（涉及複雜電器型號、多款菜式價錢表、或無明確截止日期且無法確認海報細節——暫留待審，等下輪視覺模型核對原圖，寧缺勿濫！）
+- "delete"（已經過期、純正價新品無任何折扣／贈品／會員價優惠、常規服務介紹無折扣，或明顯過時節日推廣例如過咗聖誕仲係聖誕禮物／聖誕大餐或 12.12 雙十二）
 
 嚴格標準：
 1. 標準商戶名必須用：惠康、百佳、優品360、OK便利店、7-Eleven、萬寧、屈臣氏、759阿信屋、AEON、麥當勞、KFC、大家樂、大快活、美心 MX、必勝客、實惠、宜家、JHC 日本城、豐澤、迪卡儂、UNIQLO。
@@ -405,7 +408,7 @@ def audit_deal_text_fallback(deal: dict[str, Any], today_hk: str) -> dict[str, A
 
 請只輸出 JSON（唔要任何額外文字）：
 {{
-  "action": "approve" | "update_and_approve" | "delete",
+  "action": "approve" | "update_and_approve" | "defer" | "delete",
   "reason": "15-40字廣東話原因",
   "patch": {{}},
   "feedback_for_od": ""
@@ -520,6 +523,19 @@ def generate_social_draft(deals: list[dict[str, Any]], today_hk: str) -> str:
     return str(res.get("post", "")).strip()
 
 
+def publish_telegram_post(text: str) -> bool:
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID or not text.strip():
+        return False
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": text.strip(),
+        "disable_web_page_preview": False,
+    }
+    resp = http_json("POST", url, payload=payload, timeout=25)
+    return bool(resp.get("ok"))
+
+
 def post_dedup_feedback(notes: list[str], today_hk: str) -> bool:
     if not notes:
         return False
@@ -622,6 +638,8 @@ def main() -> int:
             if not DRY_RUN:
                 review_api("DELETE", f"/{deal_id}")
             deleted_lines.append(f"#{deal_id} {merchant}（{reason or '不符合優惠標準'}{mode_tag}）")
+        elif action == "defer":
+            error_lines.append(f"#{deal_id} {merchant}（{reason or '等待下輪視覺核對海報'}{mode_tag}）")
         elif action in ("update_and_approve", "approve"):
             patch = sanitize_patch(verdict.get("patch")) if action == "update_and_approve" else {}
             if "description" in patch:
@@ -653,11 +671,17 @@ def main() -> int:
             print(f"Failed posting Od feedback: {e}", file=sys.stderr)
 
     social_draft = ""
+    telegram_sent = False
     if is_evening_social:
         try:
             recent24 = review_api("GET", "/queue?hours=24")
             candidates = recent24.get("recentPublished") or []
             social_draft = generate_social_draft(candidates, today_hk)
+            if social_draft and TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID and not DRY_RUN:
+                try:
+                    telegram_sent = publish_telegram_post(social_draft)
+                except Exception as tg_err:
+                    print(f"Failed publishing to Telegram channel: {tg_err}", file=sys.stderr)
         except Exception as e:
             print(f"Failed generating social draft: {e}", file=sys.stderr)
 
@@ -690,7 +714,8 @@ def main() -> int:
         f"待審 {after_counts.get('pending', '?')} / 無封面圖 {after_counts.get('noImg', '?')}"
     )
     if social_draft:
-        lines.append("\n📱 今日精選 3 大著數（Threads / FB 可直接複製）：\n" + social_draft)
+        tg_note = "（已同步發佈至 Telegram 頻道 ✅）" if telegram_sent else ""
+        lines.append(f"\n📱 今日精選 3 大著數（Threads / FB 可直接複製）{tg_note}：\n" + social_draft)
 
     summary = "\n".join(lines)
     print(summary)

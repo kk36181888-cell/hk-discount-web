@@ -226,6 +226,13 @@ public class Discount {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
+    // 📅 前台顯示用「更新／上架日期」：優先 createdAt，其次 scrapedAt
+    @Transient
+    public LocalDate getUpdatedDate() {
+        LocalDateTime ts = this.createdAt != null ? this.createdAt : this.scrapedAt;
+        return ts != null ? ts.toLocalDate() : null;
+    }
+
     // 係咪公開中 (status 未填當公開，雙重保險配合 DB default)
     @Transient
     public boolean isPublished() {

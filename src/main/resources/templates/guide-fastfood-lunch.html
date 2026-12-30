@@ -11,6 +11,7 @@
     <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
     <script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
     <th:block th:replace="~{fragments :: favicon}"></th:block>
+    <th:block th:replace="~{fragments :: defaultOgImage}"></th:block>
     <title>香港快餐平日午市 $40 以下慳錢攻略 - JetsoBanana</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,13 +29,13 @@
 
     <main class="container mb-5 flex-grow-1">
         <div class="jb-prose-wrap">
-            <div class="jb-breadcrumb">
+            <nav class="jb-breadcrumb" aria-label="breadcrumb">
                 <a href="/">首頁</a>
                 <span class="sep">/</span>
                 <a href="/guides">攻略</a>
                 <span class="sep">/</span>
                 <span>香港快餐平日午市 $40 以下慳錢攻略</span>
-            </div>
+            </nav>
 
             <article class="jb-article jb-prose">
                 <h1 class="jb-article-title">香港快餐平日午市 $40 以下慳錢攻略</h1>

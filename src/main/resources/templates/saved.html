@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-HK" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, follow">
+    <meta name="description" content="JetsoBanana 我的收藏：隨時翻睇你收藏咗嘅香港著數優惠。">
+    <link rel="canonical" th:if="${canonicalUrl != null}" th:href="${canonicalUrl}">
+    <th:block th:replace="~{fragments :: favicon}"></th:block>
+    <th:block th:replace="~{fragments :: defaultOgImage}"></th:block>
+    <title>我的收藏 - JetsoBanana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/site.css">
+    <th:block th:replace="~{fragments :: adsense}"></th:block>
+    <th:block th:replace="~{fragments :: analytics}"></th:block>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <th:block th:replace="~{fragments :: siteHeader(${searchKeyword})}"></th:block>
+    <th:block th:replace="~{fragments :: siteNav('/saved')}"></th:block>
+
+    <main class="container mb-5 flex-grow-1">
+        <div class="jb-page-bar">
+            <h1 class="jb-page-title">
+                <span>我的收藏</span>
+                <span id="savedCount" class="jb-page-count"></span>
+            </h1>
+            <button type="button" id="clearSavedBtn" class="jb-more-btn d-none" onclick="clearSavedDeals()">清空全部</button>
+        </div>
+        <p class="text-muted mb-4" style="font-size: 0.88rem;">收藏清單儲存在你目前部機嘅瀏覽器內，免登入即用。</p>
+
+        <div id="savedGrid" class="jb-flat-grid row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2 g-sm-3"></div>
+
+        <div id="savedEmpty" class="text-center py-5 text-muted d-none">
+            <p class="mb-3">你仲未收藏任何著數優惠。去優惠詳情頁撳「收藏」就可以喺度隨時翻睇！</p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="/" class="jb-btn-dark">睇最新著數</a>
+                <a href="/ending-soon" class="jb-more-btn">最後 3 日搶購</a>
+            </div>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments :: siteFooter}"></th:block>
+
+    <script>
+        (function () {
+            const KEY = 'jb_saved_deals';
+            function readSaved() {
+                try {
+                    const arr = JSON.parse(localStorage.getItem(KEY) || '[]');
+                    return Array.isArray(arr) ? arr : [];
+                } catch (e) { return []; }
+            }
+            function writeSaved(list) {
+                try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+            }
+            function esc(str) {
+                return String(str || '').replace(/[&<>"']/g, function (c) {
+                    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+                });
+            }
+            window.removeSavedDeal = function (id) {
+                writeSaved(readSaved().filter(function (x) { return String(x.id) !== String(id); }));
+                render();
+            };
+            window.clearSavedDeals = function () {
+                writeSaved([]);
+                render();
+            };
+            function render() {
+                const list = readSaved();
+                const grid = document.getElementById('savedGrid');
+                const empty = document.getElementById('savedEmpty');
+                const count = document.getElementById('savedCount');
+                const clearBtn = document.getElementById('clearSavedBtn');
+                grid.innerHTML = '';
+                if (!list.length) {
+                    empty.classList.remove('d-none');
+                    clearBtn.classList.add('d-none');
+                    count.textContent = '';
+                    return;
+                }
+                empty.classList.add('d-none');
+                clearBtn.classList.remove('d-none');
+                count.textContent = list.length + ' 個優惠';
+                list.forEach(function (item) {
+                    const col = document.createElement('article');
+                    col.className = 'col';
+                    const media = item.imageUrl
+                        ? '<div class="jb-card-media"><img src="' + esc(item.imageUrl) + '" alt="' + esc(item.title) + '" loading="lazy"></div>'
+                        : '<div class="jb-card-text-cover"><div class="cover-merchant">' + esc(item.merchant || '著數優惠') + '</div><h3 class="cover-title">' + esc(item.title) + '</h3></div>';
+                    const dateText = item.endDate ? '至 ' + esc(item.endDate) : '期間限定';
+                    col.innerHTML =
+                        '<div class="jb-deal-card">' +
+                            '<a href="/discount/' + encodeURIComponent(item.id) + '" class="jb-card-link">' +
+                                media +
+                                '<div class="jb-card-body">' +
+                                    (item.imageUrl ? '<h3 class="jb-card-title">' + esc(item.title) + '</h3>' : '') +
+                                    '<div class="jb-card-meta">' +
+                                        '<span class="jb-merchant-label">' + esc(item.merchant || '') + '</span>' +
+                                        '<span class="jb-pill jb-pill-date">' + dateText + '</span>' +
+                                    '</div>' +
+                                '</div>' +
+                            '</a>' +
+                            '<div class="px-3 pb-2 text-end">' +
+                                '<button type="button" class="btn btn-link btn-sm text-muted p-0 text-decoration-none" onclick="removeSavedDeal(' + Number(item.id) + ')">移除收藏</button>' +
+                            '</div>' +
+                        '</div>';
+                    grid.appendChild(col);
+                });
+            }
+            render();
+        })();
+    </script>
+</body>
+</html>
