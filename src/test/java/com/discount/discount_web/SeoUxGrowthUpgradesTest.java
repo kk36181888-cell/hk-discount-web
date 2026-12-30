@@ -137,6 +137,8 @@ class SeoUxGrowthUpgradesTest {
     void descriptionCleanerAndExpiredPurgeRetentionWorkProperly() {
         assertEquals("<p>優惠正價 $10</p>",
                 DescriptionCleaner.stripInternalMarkers("<p>優惠正價 $10（帖文發佈於 2026-12-23）</p>"));
+        assertEquals("<p>買傢俬送現金券。</p>",
+                DescriptionCleaner.stripInternalMarkers("<p>買傢俬送現金券。原帖於2026-12-29發佈。</p>"));
 
         LocalDate today = LocalDate.of(2026, 12, 24);
 

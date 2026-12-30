@@ -48,7 +48,7 @@ public class DbColumnFixer implements ApplicationRunner {
     private void cleanLegacyInternalMarkers() {
         try {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT id, description FROM discounts WHERE description LIKE '%帖文發佈於%'");
+                    "SELECT id, description FROM discounts WHERE description LIKE '%帖文發佈於%' OR description LIKE '%原帖於%'");
             int cleanedCount = 0;
             for (Map<String, Object> row : rows) {
                 Object id = row.get("id");
