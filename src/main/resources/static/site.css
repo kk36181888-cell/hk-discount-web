@@ -58,6 +58,14 @@ body {
     flex-shrink: 0;
 }
 
+.jb-brand-logo {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: block;
+    flex-shrink: 0;
+}
+
 .jb-brand-tag {
     font-size: 0.72rem;
     font-weight: 600;

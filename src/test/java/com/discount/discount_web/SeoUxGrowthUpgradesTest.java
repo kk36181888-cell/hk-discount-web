@@ -157,4 +157,29 @@ class SeoUxGrowthUpgradesTest {
         assertFalse(discountRepository.existsById(oldId));
         assertTrue(discountRepository.existsById(recentId));
     }
+
+    @Test
+    void googleSearchFaviconAssetsManifestAndOrganizationLogoWork() throws Exception {
+        for (String asset : new String[]{
+                "/favicon.ico",
+                "/favicon-48x48.png",
+                "/favicon-96x96.png",
+                "/apple-touch-icon.png",
+                "/icon-192.png",
+                "/icon-512.png",
+                "/site.webmanifest"
+        }) {
+            mockMvc.perform(get(asset))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/favicon.ico\"")))
+                .andExpect(content().string(containsString("href=\"/favicon-48x48.png\"")))
+                .andExpect(content().string(containsString("href=\"/icon-192.png\"")))
+                .andExpect(content().string(containsString("href=\"/site.webmanifest\"")))
+                .andExpect(content().string(containsString(base + "/icon-512.png")))
+                .andExpect(content().string(not(containsString("data:image/svg+xml"))));
+    }
 }
