@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -35,11 +36,29 @@ DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
 HK_TZ = datetime.timezone(datetime.timedelta(hours=8))
 GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
-OPENROUTER_VISION_MODELS = (
+PREFERRED_OPENROUTER_VISION_MODELS = (
     "google/gemma-4-31b-it:free",
     "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "particle-ai/particle-1:free",
+    "openrouter/free",
 )
+PREFERRED_OPENROUTER_TEXT_MODELS = (
+    "openrouter/free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "prime-intellect/intellect-4:free",
+    "recursive/flint-v1.1:free",
+)
+_discovered_vision_models: list[str] | None = None
+_discovered_text_models: list[str] | None = None
+_sticky_vision_model: str | None = None
+_sticky_text_model: str | None = None
+
 ALLOWED_PATCH_FIELDS = {
     "title",
     "merchant",
@@ -53,6 +72,10 @@ ALLOWED_PATCH_FIELDS = {
 }
 VALID_CATEGORIES = {"supermarket", "dining", "warehouse", "others"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+INTERNAL_MARKER_RES = (
+    re.compile(r"[（(]\s*(?:帖文發佈於|原帖於)\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}[^）)]*[）)]\s*"),
+    re.compile(r"(?:<br\s*/?>|\s)*(?:帖文發佈於|原帖於)\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*(?:發佈)?[。.,，\s]*"),
+)
 
 
 def http_json(
@@ -107,20 +130,46 @@ def review_api(
     )
 
 
+def strip_internal_markers(text: str) -> str:
+    if not text:
+        return text
+    cleaned = text
+    for pattern in INTERNAL_MARKER_RES:
+        cleaned = pattern.sub("", cleaned)
+    return cleaned.strip()
+
+
+def cloudinary_vision_url(url: str) -> str:
+    # Resize huge posters on Cloudinary CDN for faster, safer vision inference
+    if "res.cloudinary.com/" in url and "/image/upload/" in url and "/image/upload/w_" not in url:
+        return url.replace("/image/upload/", "/image/upload/w_1200,c_limit,q_auto:good,f_jpg/", 1)
+    return url
+
+
 def download_image(url: str) -> tuple[str, str]:
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "JetsoBanana-AutoReview/1.0"},
-        method="GET",
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        content_type = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
-        if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-            content_type = "image/jpeg"
-        raw = resp.read(8 * 1024 * 1024)
-        if not raw:
-            raise ValueError("Empty image response")
-        return content_type, base64.b64encode(raw).decode("ascii")
+    candidates = [cloudinary_vision_url(url)]
+    if candidates[0] != url:
+        candidates.append(url)
+    last_err: Exception | None = None
+    for target_url in candidates:
+        try:
+            req = urllib.request.Request(
+                target_url,
+                headers={"User-Agent": "JetsoBanana-AutoReview/1.0"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                content_type = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+                if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+                    content_type = "image/jpeg"
+                raw = resp.read(8 * 1024 * 1024)
+                if not raw:
+                    raise ValueError("Empty image response")
+                return content_type, base64.b64encode(raw).decode("ascii")
+        except Exception as e:
+            last_err = e
+            continue
+    raise last_err or ValueError("Image download failed")
 
 
 def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
@@ -161,11 +210,61 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
     raise last_err or RuntimeError("All Gemini models failed")
 
 
+def discover_openrouter_models() -> tuple[list[str], list[str]]:
+    global _discovered_vision_models, _discovered_text_models
+    if _discovered_vision_models is not None and _discovered_text_models is not None:
+        return list(_discovered_vision_models), list(_discovered_text_models)
+
+    vision_live: list[str] = []
+    text_live: list[str] = []
+    try:
+        catalog = http_json("GET", "https://openrouter.ai/api/v1/models", timeout=15)
+        for item in catalog.get("data") or []:
+            mid = str(item.get("id") or "").strip()
+            if not mid or mid.startswith("~"):
+                continue
+            if not (mid.endswith(":free") or mid == "openrouter/free"):
+                continue
+            arch = item.get("architecture") or {}
+            modalities = [str(x).lower() for x in (arch.get("input_modalities") or [])]
+            if "image" in modalities:
+                vision_live.append(mid)
+            if "text" in modalities or not modalities:
+                text_live.append(mid)
+    except Exception as e:
+        print(f"OpenRouter catalog discovery failed (using static defaults): {e}", file=sys.stderr)
+
+    def merge_order(preferred: tuple[str, ...], live: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        # Keep preferred models that are live (or all preferred if discovery failed)
+        live_set = set(live)
+        for m in preferred:
+            if (not live_set or m in live_set) and m not in seen:
+                out.append(m)
+                seen.add(m)
+        for m in live:
+            if m not in seen:
+                out.append(m)
+                seen.add(m)
+        return out
+
+    _discovered_vision_models = merge_order(PREFERRED_OPENROUTER_VISION_MODELS, vision_live)
+    _discovered_text_models = merge_order(PREFERRED_OPENROUTER_TEXT_MODELS, text_live)
+    print(
+        f"OpenRouter free pool ready: {len(_discovered_vision_models)} vision, "
+        f"{len(_discovered_text_models)} text"
+    )
+    return list(_discovered_vision_models), list(_discovered_text_models)
+
+
 def call_openrouter_json(
     prompt: str, image_mime: str | None = None, image_b64: str | None = None
 ) -> dict[str, Any]:
+    global _sticky_vision_model, _sticky_text_model
     url = "https://openrouter.ai/api/v1/chat/completions"
-    if image_mime and image_b64:
+    is_vision = bool(image_mime and image_b64)
+    if is_vision:
         content: Any = [
             {"type": "text", "text": prompt},
             {
@@ -176,57 +275,94 @@ def call_openrouter_json(
     else:
         content = prompt
 
-    last_err: Exception | None = None
-    for model in OPENROUTER_VISION_MODELS:
-        body = {
-            "model": model,
-            "messages": [{"role": "user", "content": content}],
-            "temperature": 0.1,
-            "max_tokens": 4096,
-            "reasoning": {"effort": "low"},
-        }
-        try:
-            resp = http_json(
-                "POST",
-                url,
-                headers={
-                    "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                    "HTTP-Referer": BASE_URL,
-                    "X-Title": "JetsoBanana Auto-Review",
-                },
-                payload=body,
-                timeout=90,
-            )
-            choices = resp.get("choices") or []
-            if not choices:
-                raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
-            msg = choices[0].get("message") or {}
-            raw_text = msg.get("content")
-            if isinstance(raw_text, list):
-                raw_text = "".join(
-                    str(part.get("text", "")) for part in raw_text if isinstance(part, dict)
-                )
-            text = (raw_text or "").strip()
-            if not text:
-                raise RuntimeError(f"Empty content from {model} (finish_reason={choices[0].get('finish_reason')})")
-            print(f"OpenRouter model succeeded: {model}")
-            return parse_llm_json(text)
-        except urllib.error.HTTPError as e:
-            err_body = ""
+    vision_pool, text_pool = discover_openrouter_models()
+    candidates = vision_pool if is_vision else text_pool
+    sticky = _sticky_vision_model if is_vision else _sticky_text_model
+    if sticky and sticky in candidates:
+        candidates = [sticky] + [m for m in candidates if m != sticky]
+
+    # Try full pool once; if vision models hit transient 429/503, retry top 2 after a brief pause
+    attempts = list(candidates)
+    retry_candidates = [m for m in candidates if m != "openrouter/free"][:2]
+
+    def try_models(model_list: list[str]) -> tuple[dict[str, Any] | None, Exception | None, bool]:
+        last_err: Exception | None = None
+        saw_transient = False
+        for model in model_list:
+            body: dict[str, Any] = {
+                "model": model,
+                "messages": [{"role": "user", "content": content}],
+                "temperature": 0.1,
+                "max_tokens": 4096,
+            }
+            if model != "openrouter/free":
+                body["reasoning"] = {"effort": "low"}
             try:
-                err_body = e.read().decode("utf-8", errors="replace")[:300]
-            except Exception:
-                pass
-            last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
-            print(f"Model {model} failed: {last_err}", file=sys.stderr)
-            if e.code in (400, 404, 429, 500, 502, 503):
+                resp = http_json(
+                    "POST",
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                        "HTTP-Referer": BASE_URL,
+                        "X-Title": "JetsoBanana Auto-Review",
+                    },
+                    payload=body,
+                    timeout=90,
+                )
+                choices = resp.get("choices") or []
+                if not choices:
+                    raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
+                msg = choices[0].get("message") or {}
+                raw_text = msg.get("content")
+                if isinstance(raw_text, list):
+                    raw_text = "".join(
+                        str(part.get("text", "")) for part in raw_text if isinstance(part, dict)
+                    )
+                text = (raw_text or "").strip()
+                if not text:
+                    raise RuntimeError(
+                        f"Empty content from {model} (finish_reason={choices[0].get('finish_reason')})"
+                    )
+                parsed = parse_llm_json(text)
+                if is_vision:
+                    _sticky_vision_model = model
+                else:
+                    _sticky_text_model = model
+                print(f"OpenRouter {'vision' if is_vision else 'text'} model succeeded: {model}")
+                return parsed, None, False
+            except urllib.error.HTTPError as e:
+                err_body = ""
+                try:
+                    err_body = e.read().decode("utf-8", errors="replace")[:300]
+                except Exception:
+                    pass
+                last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
+                print(f"Model {model} failed: {last_err}", file=sys.stderr)
+                if e.code in (429, 502, 503):
+                    saw_transient = True
+                    time.sleep(2)
+                    continue
+                if e.code in (400, 404, 500):
+                    continue
+                raise last_err
+            except Exception as e:
+                last_err = e
+                print(f"Model {model} failed: {e}", file=sys.stderr)
                 continue
-            raise last_err
-        except Exception as e:
-            last_err = e
-            print(f"Model {model} failed: {e}", file=sys.stderr)
-            continue
-    raise last_err or RuntimeError("All OpenRouter free vision models failed")
+        return None, last_err, saw_transient
+
+    result, last_err, saw_transient = try_models(attempts)
+    if result is not None:
+        return result
+    if is_vision and saw_transient and retry_candidates:
+        print("All vision models hit transient 429/503; waiting 5s before one short retry...", file=sys.stderr)
+        time.sleep(5)
+        result, retry_err, _ = try_models(retry_candidates)
+        if result is not None:
+            return result
+        if retry_err is not None:
+            last_err = retry_err
+    raise last_err or RuntimeError("All OpenRouter free models failed")
 
 
 def call_llm_json(
@@ -241,6 +377,44 @@ def call_llm_json(
     if OPENROUTER_API_KEY:
         return call_openrouter_json(prompt, image_mime=image_mime, image_b64=image_b64)
     raise RuntimeError("Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured")
+def audit_deal_text_fallback(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
+    prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（純文字備援 QA，封面圖已確認正常可讀取但視覺模型暫時限流）。今日香港日期係 {today_hk}。
+請審核下面呢筆待審優惠草稿，判斷應該：
+- "approve"（明顯係真實優惠、未過期、商戶名同標題格式企理、無內部日期標記，直接批核上架）
+- "update_and_approve"（係真優惠，但商戶名唔標準、空泛標題、分類錯、或 description/promoPeriod 殘留「原帖於 YYYY-MM-DD 發佈／帖文發佈於」內部字眼；請喺 patch 寫出修正後欄位再批核）
+- "delete"（已經過期、純正價新品無任何折扣／贈品／會員價優惠、常規服務介紹無折扣，或明顯過時節日正價推廣）
+
+嚴格標準：
+1. 標準商戶名必須用：惠康、百佳、優品360、OK便利店、7-Eleven、萬寧、屈臣氏、759阿信屋、AEON、麥當勞、KFC、大家樂、大快活、美心 MX、必勝客、實惠、宜家、JHC 日本城、豐澤、迪卡儂、UNIQLO。
+2. 標題格式：「商戶【具體貨品或活動 + 關鍵價錢／折數】」。唔好憑空改動數字或型號，只修正格式或內部字眼。
+3. promoPeriod 同 description 唔可以出現「原帖於 YYYY-MM-DD 發佈」或「帖文發佈於」等內部標記；如無明確截止日，promoPeriod 寫「期間限定」。
+4. 如果原稿有違反規則（例如寫入內部日期標記、提交純廣告），請喺 feedback_for_od 用 1 句簡潔廣東話講明；如果原稿已經準確，feedback_for_od 留空字串 ""。
+
+待審草稿 JSON：
+{json.dumps({
+    "id": deal.get("id"),
+    "title": deal.get("title"),
+    "merchant": deal.get("merchant"),
+    "category": deal.get("category"),
+    "promoPeriod": deal.get("promoPeriod"),
+    "endDate": deal.get("endDate"),
+    "description": deal.get("description"),
+    "terms": deal.get("terms"),
+    "sourceName": deal.get("sourceName"),
+}, ensure_ascii=False, indent=2)}
+
+請只輸出 JSON（唔要任何額外文字）：
+{{
+  "action": "approve" | "update_and_approve" | "delete",
+  "reason": "15-40字廣東話原因",
+  "patch": {{}},
+  "feedback_for_od": ""
+}}"""
+    verdict = call_llm_json(prompt)
+    verdict["_mode"] = "text_fallback"
+    return verdict
+
+
 def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
     mime_type, img_b64 = download_image(deal["imageUrl"])
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（QA）。今日香港日期係 {today_hk}。
@@ -278,7 +452,17 @@ def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any
   "feedback_for_od": ""
 }}"""
 
-    return call_llm_json(prompt, image_mime=mime_type, image_b64=img_b64)
+    try:
+        verdict = call_llm_json(prompt, image_mime=mime_type, image_b64=img_b64)
+        verdict["_mode"] = "vision"
+        return verdict
+    except Exception as vision_err:
+        print(
+            f"All vision models failed for #{deal.get('id')} ({vision_err}); "
+            "falling back to text-only QA (cover image verified reachable).",
+            file=sys.stderr,
+        )
+        return audit_deal_text_fallback(deal, today_hk)
 
 
 def sanitize_patch(raw_patch: Any) -> dict[str, Any]:
@@ -376,12 +560,12 @@ def main() -> int:
         print("ERROR: Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured.", file=sys.stderr)
         return 1
 
-    provider = "Gemini API" if GEMINI_API_KEY else "OpenRouter Free Vision (google/gemma-4-31b-it:free)"
-    print(f"Using vision QA provider: {provider}")
+    provider = "Gemini API" if GEMINI_API_KEY else "OpenRouter Dynamic Free Vision + Text Fallback"
+    print(f"Using QA provider: {provider}")
 
     now_hk = datetime.datetime.now(HK_TZ)
     today_hk = now_hk.strftime("%Y-%m-%d")
-    is_evening_social = FORCE_SOCIAL or (now_hk.hour == 18)
+    is_evening_social = FORCE_SOCIAL or (18 <= now_hk.hour <= 20)
 
     queue_data = review_api("GET", "/queue?hours=6")
     pending = queue_data.get("pending") or []
@@ -423,25 +607,41 @@ def main() -> int:
 
         action = str(verdict.get("action", "")).strip().lower()
         reason = str(verdict.get("reason", "")).strip()
+        mode_tag = "｜純文字備援" if verdict.get("_mode") == "text_fallback" else ""
         fb_note = str(verdict.get("feedback_for_od", "")).strip()
         if fb_note:
             od_feedback_notes.append(f"#{deal_id} {merchant}：{fb_note}")
 
+        # Deterministic safety cleanup: strip internal date markers even if LLM chose "approve"
+        orig_desc = str(deal.get("description") or "")
+        cleaned_desc = strip_internal_markers(orig_desc)
+        orig_period = str(deal.get("promoPeriod") or "")
+        cleaned_period = strip_internal_markers(orig_period)
+
         if action == "delete":
             if not DRY_RUN:
                 review_api("DELETE", f"/{deal_id}")
-            deleted_lines.append(f"#{deal_id} {merchant}（{reason or '不符合優惠標準'}）")
-        elif action == "update_and_approve":
-            patch = sanitize_patch(verdict.get("patch"))
+            deleted_lines.append(f"#{deal_id} {merchant}（{reason or '不符合優惠標準'}{mode_tag}）")
+        elif action in ("update_and_approve", "approve"):
+            patch = sanitize_patch(verdict.get("patch")) if action == "update_and_approve" else {}
+            if "description" in patch:
+                patch["description"] = strip_internal_markers(patch["description"])
+            elif cleaned_desc != orig_desc:
+                patch["description"] = cleaned_desc
+            if "promoPeriod" in patch:
+                patch["promoPeriod"] = strip_internal_markers(patch["promoPeriod"]) or "期間限定"
+            elif cleaned_period != orig_period:
+                patch["promoPeriod"] = cleaned_period or "期間限定"
+
             if not DRY_RUN:
                 if patch:
                     review_api("PUT", f"/{deal_id}", payload=patch)
                 review_api("POST", f"/{deal_id}/approve")
-            fixed_lines.append(f"#{deal_id} {merchant}（{reason or '已依海報修正並上架'}）")
-        elif action == "approve":
-            if not DRY_RUN:
-                review_api("POST", f"/{deal_id}/approve")
-            approved_lines.append(f"#{deal_id} {title}")
+
+            if patch:
+                fixed_lines.append(f"#{deal_id} {merchant}（{reason or '已自動修正並上架'}{mode_tag}）")
+            else:
+                approved_lines.append(f"#{deal_id} {title}{f'（純文字備援）' if mode_tag else ''}")
         else:
             error_lines.append(f"#{deal_id} {merchant}（未明結果 {action!r}，暫留待審）")
 
