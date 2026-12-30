@@ -9,7 +9,7 @@
     <meta property="og:description" content="JetsoBanana 著數攻略：實用香港慳錢教學，涵蓋超市買一送一、快餐午市、信用卡回贈、外賣自取、網購免運、藥妝格價及節日開倉時間表。">
     <meta property="og:type" content="website">
     <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%23f5c518%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2252%22 fill=%22%23171717%22>JB</text></svg>">
+    <th:block th:replace="~{fragments :: favicon}"></th:block>
     <title>著數攻略 - JetsoBanana</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

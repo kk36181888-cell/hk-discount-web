@@ -966,17 +966,20 @@ public class PageController {
 
     private String buildHomepageJsonLd() {
         String home = escapeJsonForScript(siteBase() + "/");
+        String logoUrl = escapeJsonForScript(siteBase() + "/icon-512.png");
         String searchTarget = escapeJsonForScript(siteBase() + "/search?keyword={search_term_string}");
         return "{\"@context\":\"https://schema.org\",\"@graph\":["
                 + "{\"@type\":\"WebSite\",\"name\":\"JetsoBanana\",\"alternateName\":\"香港著數導航\",\"url\":\"" + home + "\","
                 + "\"inLanguage\":\"zh-HK\","
                 + "\"potentialAction\":{\"@type\":\"SearchAction\",\"target\":\"" + searchTarget + "\",\"query-input\":\"required name=search_term_string\"}},"
-                + "{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\"}"
+                + "{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\","
+                + "\"logo\":{\"@type\":\"ImageObject\",\"url\":\"" + logoUrl + "\",\"width\":512,\"height\":512}}"
                 + "]}";
     }
 
     private String buildGuideJsonLd(String title, String description, String canonical) {
         String home = escapeJsonForScript(siteBase() + "/");
+        String logoUrl = escapeJsonForScript(siteBase() + "/icon-512.png");
         String guidesUrl = escapeJsonForScript(siteBase() + "/guides");
         String escTitle = escapeJsonForScript(title);
         String escDesc = escapeJsonForScript(description);
@@ -990,7 +993,8 @@ public class PageController {
                 + "{\"@type\":\"Article\",\"headline\":\"" + escTitle + "\",\"description\":\"" + escDesc + "\","
                 + "\"inLanguage\":\"zh-HK\",\"mainEntityOfPage\":\"" + escUrl + "\","
                 + "\"author\":{\"@type\":\"Organization\",\"name\":\"JetsoBanana\"},"
-                + "\"publisher\":{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\"}}"
+                + "\"publisher\":{\"@type\":\"Organization\",\"name\":\"JetsoBanana\",\"url\":\"" + home + "\","
+                + "\"logo\":{\"@type\":\"ImageObject\",\"url\":\"" + logoUrl + "\",\"width\":512,\"height\":512}}}"
                 + "]}";
     }
 
