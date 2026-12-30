@@ -418,8 +418,15 @@ def audit_deal_text_fallback(deal: dict[str, Any], today_hk: str) -> dict[str, A
     return verdict
 
 
-def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
+def audit_deal_with_vision(
+    deal: dict[str, Any], today_hk: str, overrepresented_note: str = ""
+) -> dict[str, Any]:
     mime_type, img_b64 = download_image(deal["imageUrl"])
+    quota_rule = (
+        f"\n7. 配額收緊提醒：{overrepresented_note} 只批核有明確抵買價錢／大折扣嘅焦點優惠，一般常規推廣或低吸引度帖文直接 delete。\n"
+        if overrepresented_note
+        else "\n"
+    )
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（QA）。今日香港日期係 {today_hk}。
 請仔細對照呢張商戶官方海報原圖同下面嘅文字草稿，判斷應該：
 - "approve"（圖文準確、係真優惠、格式企理，直接批核上架）
@@ -432,7 +439,7 @@ def audit_deal_with_vision(deal: dict[str, Any], today_hk: str) -> dict[str, Any
 3. 標準商戶名必須用：惠康、百佳、優品360、OK便利店、7-Eleven、萬寧、屈臣氏、759阿信屋、AEON、麥當勞、KFC、大家樂、大快活、美心 MX、必勝客、實惠、宜家、JHC 日本城、豐澤、迪卡儂、UNIQLO。
 4. promoPeriod 同 description 唔可以出現「原帖於 YYYY-MM-DD 發佈」或「帖文發佈於」等內部標記；如無明確截止日，promoPeriod 寫「期間限定」或「門市有售，售完即止」。
 5. description 保持自然香港廣東話（用 <p>...</p> 包裝，簡潔精準，頭 100 字講清平咗咩、幾錢同有效期）。
-6. 如果原稿有明顯 AI 幻覺（例如寫錯型號／菜式／價錢）或違反規則（例如寫入內部日期標記、提交純廣告），請喺 feedback_for_od 用 1 句簡潔廣東話講明點錯法，方便入貨 AI 下輪改善；如果原稿已經好準，feedback_for_od 留空字串 ""。
+6. 如果原稿有明顯 AI 幻覺（例如寫錯型號／菜式／價錢）或違反規則（例如寫入內部日期標記、提交純廣告），請喺 feedback_for_od 用 1 句簡潔廣東話講明點錯法，方便入貨 AI 下輪改善；如果原稿已經好準，feedback_for_od 留空字串 ""。{quota_rule}
 
 待審草稿 JSON：
 {json.dumps({
@@ -585,6 +592,12 @@ def main() -> int:
 
     queue_data = review_api("GET", "/queue?hours=6")
     pending = queue_data.get("pending") or []
+    coverage = queue_data.get("coverage") or {}
+    overrepresented_map = {
+        str(item.get("merchant") or ""): item
+        for item in (coverage.get("overrepresented") or [])
+        if item.get("merchant")
+    }
     print(f"[{now_hk.strftime('%Y-%m-%d %H:%M HKT')}] Pending deals: {len(pending)}")
 
     approved_lines: list[str] = []
@@ -614,8 +627,14 @@ def main() -> int:
             continue
 
         # Gemini Vision audit against actual poster image
+        over_info = overrepresented_map.get(merchant)
+        over_note = (
+            f"{merchant} 現時全站已有 {over_info.get('count')} 則（佔 {over_info.get('sharePercent')}%），已高於配額上限。"
+            if over_info
+            else ""
+        )
         try:
-            verdict = audit_deal_with_vision(deal, today_hk)
+            verdict = audit_deal_with_vision(deal, today_hk, overrepresented_note=over_note)
         except Exception as e:
             print(f"Audit failed for #{deal_id}: {e}", file=sys.stderr)
             error_lines.append(f"#{deal_id} {merchant}（暫留待審，下輪重試）")
@@ -685,11 +704,33 @@ def main() -> int:
         except Exception as e:
             print(f"Failed generating social draft: {e}", file=sys.stderr)
 
-    # Refresh counts after actions
+    # Refresh counts & coverage after actions
     try:
-        after_counts = review_api("GET", "/queue?hours=1").get("counts") or {}
+        after_q = review_api("GET", "/queue?hours=1")
+        after_counts = after_q.get("counts") or {}
+        after_coverage = after_q.get("coverage") or coverage
     except Exception:
         after_counts = queue_data.get("counts") or {}
+        after_coverage = coverage
+
+    missing_tier1 = after_coverage.get("missingTier1") or []
+    overrepresented_after = after_coverage.get("overrepresented") or []
+    if is_evening_social and missing_tier1:
+        over_str = "、".join(f"{x['merchant']}({x['count']})" for x in overrepresented_after)
+        restock_note = (
+            f"【每日商戶補貨提醒】第一梯隊商戶目前 0 則公開優惠：{'、'.join(missing_tier1)}，"
+            "請下輪優先補齊；"
+            + (
+                f"同時收緊佔比偏高商戶配額（{over_str}）。"
+                if over_str
+                else "請維持各商戶貨量均衡。"
+            )
+        )
+        try:
+            if post_dedup_feedback([restock_note], today_hk):
+                feedback_posted = True
+        except Exception as e:
+            print(f"Failed posting Tier-1 coverage feedback: {e}", file=sys.stderr)
 
     did_anything = bool(
         approved_lines or fixed_lines or deleted_lines or error_lines or social_draft
@@ -713,6 +754,15 @@ def main() -> int:
         f"目前全站：公開中 {after_counts.get('published', '?')} / "
         f"待審 {after_counts.get('pending', '?')} / 無封面圖 {after_counts.get('noImg', '?')}"
     )
+    if missing_tier1 or overrepresented_after:
+        cov_parts: list[str] = []
+        if missing_tier1:
+            cov_parts.append("缺貨第一梯隊：" + "、".join(missing_tier1))
+        if overrepresented_after:
+            cov_parts.append(
+                "佔比偏高：" + "、".join(f"{x['merchant']}({x['count']})" for x in overrepresented_after)
+            )
+        lines.append("📊 商戶均衡：" + "｜".join(cov_parts))
     if social_draft:
         tg_note = "（已同步發佈至 Telegram 頻道 ✅）" if telegram_sent else ""
         lines.append(f"\n📱 今日精選 3 大著數（Threads / FB 可直接複製）{tg_note}：\n" + social_draft)

@@ -16,6 +16,38 @@
     <meta name="twitter:image" th:if="${defaultOgImage != null}" th:content="${defaultOgImage}">
 </th:block>
 
+<!-- 💰 攻略頁高轉化聯盟推廣卡（只在環境變數已配置相關夥伴連結時顯示，絕唔出空框） -->
+<th:block th:fragment="affiliateGuideBox" xmlns:th="http://www.thymeleaf.org">
+    <section th:if="${guideAffiliates != null and !guideAffiliates.isEmpty()}" class="jb-affiliate-box" aria-label="精選合作優惠平台">
+        <div class="jb-affiliate-head">
+            <span class="jb-affiliate-kicker">精選慳錢平台直達</span>
+            <span class="jb-affiliate-note">合作推廣連結</span>
+        </div>
+        <div class="jb-affiliate-list">
+            <a th:each="aff : ${guideAffiliates}"
+               th:href="${aff.goPath()}"
+               target="_blank"
+               rel="sponsored noopener noreferrer"
+               class="jb-affiliate-card"
+               th:attr="data-aff-slug=${aff.slug()}"
+               onclick="jbTrack('affiliate_click', { partner: this.getAttribute('data-aff-slug'), placement: 'guide' })">
+                <div class="jb-affiliate-body">
+                    <div class="jb-affiliate-meta">
+                        <span class="jb-pill jb-pill-date" th:text="${aff.badge()}">優惠</span>
+                        <span class="jb-affiliate-partner" th:text="${aff.name()}">合作夥伴</span>
+                    </div>
+                    <div class="jb-affiliate-title" th:text="${aff.headline()}">標題</div>
+                    <p class="jb-affiliate-desc" th:text="${aff.description()}">簡介</p>
+                </div>
+                <span class="jb-affiliate-cta">
+                    <span th:text="${aff.ctaLabel()}">即睇</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                </span>
+            </a>
+        </div>
+    </section>
+</th:block>
+
 <th:block th:fragment="adsense" xmlns:th="http://www.thymeleaf.org">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8900210239413406"
             crossorigin="anonymous"></script>

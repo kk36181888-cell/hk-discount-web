@@ -5,11 +5,13 @@ import com.discount.discount_web.model.ReviewFeedback;
 import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
+import com.discount.discount_web.service.AffiliateService;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
 import com.discount.discount_web.service.DescriptionCleaner;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
+import com.discount.discount_web.service.MerchantCoverageService;
 import com.discount.discount_web.service.MerchantNames;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,6 +64,12 @@ public class ReviewApiController {
 
     @Autowired
     private ErrorAlertService errorAlertService;
+
+    @Autowired
+    private MerchantCoverageService merchantCoverageService;
+
+    @Autowired
+    private AffiliateService affiliateService;
 
     @Value("${daybuy.review.key:}")
     private String reviewKey;
@@ -163,8 +171,46 @@ public class ReviewApiController {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("counts", counts);
+        body.put("coverage", merchantCoverageService.analyze(all).toMap());
         body.put("pending", pending);
         body.put("recentPublished", recentPublished);
+        return ResponseEntity.ok(body);
+    }
+
+    /**
+     * 📊 商戶覆蓋均衡與聯盟變現健康報告（支援 X-Review-Key 或管理員 Cookie）。
+     */
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, Object>> health(
+            @RequestHeader(value = "X-Review-Key", required = false) String providedKey,
+            HttpServletRequest request) {
+
+        boolean keyOk = reviewKey != null && !reviewKey.isBlank() && JwtUtil.constantTimeEquals(reviewKey, providedKey);
+        boolean adminOk = hasValidAdminCookie(request);
+        if (!keyOk && !adminOk) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "unauthorized: X-Review-Key header or admin session required"));
+        }
+
+        List<Discount> active = discountRepository.findAllPublished();
+        MerchantCoverageService.CoverageReport report = merchantCoverageService.analyze(active);
+
+        List<Map<String, Object>> affiliateList = new ArrayList<>();
+        for (AffiliateService.PartnerStatus ps : affiliateService.getAllStatuses()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("slug", ps.slug());
+            m.put("name", ps.name());
+            m.put("envVar", ps.envVarName());
+            m.put("configured", ps.configured());
+            m.put("clicks", ps.clicks());
+            affiliateList.add(m);
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("coverage", report.toMap());
+        body.put("affiliatesConfigured", affiliateService.countConfigured());
+        body.put("affiliatesTotalClicks", affiliateService.totalClicks());
+        body.put("affiliates", affiliateList);
         return ResponseEntity.ok(body);
     }
 
