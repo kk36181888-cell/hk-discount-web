@@ -10,9 +10,9 @@ import java.util.regex.Pattern;
 public final class DescriptionCleaner {
 
     private static final Pattern PAREN_POSTED_DATE = Pattern.compile(
-            "[（(]\\s*(?:帖文發佈於|原帖於)\\s*\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}[^）)]*[）)]\\s*");
+            "[（(]\\s*(?:(?:帖文發佈於|原帖於)\\s*\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}[^）)]*|\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?\\s*原帖[^）)]*)[）)]\\s*");
     private static final Pattern INLINE_POSTED_DATE = Pattern.compile(
-            "(?:<br\\s*/?>|\\s)*(?:帖文發佈於|原帖於)\\s*\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\s*(?:發佈)?[。.,，\\s]*");
+            "(?:<br\\s*/?>|\\s)*(?:帖文發佈於|原帖於)\\s*\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?\\s*(?:發佈)?[。.,，\\s]*");
     private static final Pattern EMPTY_PARAGRAPH = Pattern.compile(
             "<p>\\s*(?:&nbsp;|<br\\s*/?>|\\s)*</p>");
 
@@ -20,7 +20,7 @@ public final class DescriptionCleaner {
 
     public static String stripInternalMarkers(String html) {
         if (html == null || html.isBlank()
-                || (!html.contains("帖文發佈於") && !html.contains("原帖於"))) {
+                || (!html.contains("帖文發佈於") && !html.contains("原帖於") && !html.contains("原帖"))) {
             return html;
         }
         String cleaned = PAREN_POSTED_DATE.matcher(html).replaceAll("");
