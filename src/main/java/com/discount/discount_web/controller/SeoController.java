@@ -6,12 +6,14 @@ import com.discount.discount_web.service.MerchantNames;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriUtils;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -20,10 +22,13 @@ import java.util.Set;
  * 🔍 SEO 基礎建設 (2026-10-23 新增)
  * - /sitemap.xml：動態產生，列出主要頁面 + 所有未過期優惠詳情頁，畀 Google 收錄
  * - /robots.txt：放行前台、擋後台，並指返去 sitemap
+ * - /site.webmanifest：以標準 application/manifest+json 回傳
  * 網站正式網址可用環境變數 DAYBUY_BASE_URL 覆蓋 (application.properties: daybuy.site.base-url)
  */
 @RestController
 public class SeoController {
+
+    private static final String STATIC_CONTENT_LASTMOD = "2026-12-30";
 
     @Autowired
     private DiscountRepository discountRepository;
@@ -39,6 +44,14 @@ public class SeoController {
     @GetMapping(value = "/healthz", produces = MediaType.TEXT_PLAIN_VALUE)
     public String healthz() {
         return "ok\n";
+    }
+
+    // 📱 以標準 application/manifest+json 回傳 Web App Manifest（避免預設 application/octet-stream）
+    @GetMapping(value = "/site.webmanifest", produces = "application/manifest+json;charset=UTF-8")
+    public String webManifest(HttpServletResponse response) throws IOException {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "public, max-age=86400");
+        ClassPathResource resource = new ClassPathResource("static/site.webmanifest");
+        return resource.getContentAsString(StandardCharsets.UTF_8);
     }
 
     @GetMapping(value = "/robots.txt", produces = MediaType.TEXT_PLAIN_VALUE)
@@ -66,23 +79,23 @@ public class SeoController {
         addUrl(xml, base() + "/others", today, "0.9");
         addUrl(xml, base() + "/ending-soon", today, "0.8");
         addUrl(xml, base() + "/bogo", today, "0.8");
-        addUrl(xml, base() + "/faq", today, "0.5");
         addUrl(xml, base() + "/merchants", today, "0.9");
-        addUrl(xml, base() + "/privacy", today, "0.5");
-        addUrl(xml, base() + "/about", today, "0.5");
-        addUrl(xml, base() + "/contact", today, "0.5");
-        addUrl(xml, base() + "/guides", today, "0.7");
-        addUrl(xml, base() + "/guides/yuu-stamps", today, "0.6");
-        addUrl(xml, base() + "/guides/pns-codes", today, "0.6");
-        addUrl(xml, base() + "/guides/supermarket-tips", today, "0.6");
-        addUrl(xml, base() + "/guides/supermarket-bogo", today, "0.7");
-        addUrl(xml, base() + "/guides/fastfood-lunch", today, "0.7");
-        addUrl(xml, base() + "/guides/mannings-yuu", today, "0.7");
-        addUrl(xml, base() + "/guides/credit-card-rebate", today, "0.7");
-        addUrl(xml, base() + "/guides/delivery-savings", today, "0.7");
-        addUrl(xml, base() + "/guides/online-shopping", today, "0.7");
-        addUrl(xml, base() + "/guides/drugstore-compare", today, "0.7");
-        addUrl(xml, base() + "/guides/seasonal-shopping", today, "0.7");
+        addUrl(xml, base() + "/faq", STATIC_CONTENT_LASTMOD, "0.5");
+        addUrl(xml, base() + "/privacy", STATIC_CONTENT_LASTMOD, "0.5");
+        addUrl(xml, base() + "/about", STATIC_CONTENT_LASTMOD, "0.5");
+        addUrl(xml, base() + "/contact", STATIC_CONTENT_LASTMOD, "0.5");
+        addUrl(xml, base() + "/guides", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/yuu-stamps", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/pns-codes", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/supermarket-tips", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/supermarket-bogo", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/fastfood-lunch", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/mannings-yuu", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/credit-card-rebate", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/delivery-savings", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/online-shopping", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/drugstore-compare", STATIC_CONTENT_LASTMOD, "0.7");
+        addUrl(xml, base() + "/guides/seasonal-shopping", STATIC_CONTENT_LASTMOD, "0.7");
 
         Set<String> activeMerchants = new LinkedHashSet<>();
         for (Discount d : discountRepository.findAllByOrderByIdDesc()) {

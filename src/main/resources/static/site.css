@@ -930,6 +930,27 @@ body {
     border-color: #d0d0c8;
 }
 
+.jb-share-btn.is-saved {
+    background: var(--jb-accent-soft);
+    border-color: #e6c648;
+    color: #5a4400;
+    font-weight: 600;
+}
+
+.jb-share-btn-telegram,
+.jb-topic-pill-telegram {
+    background: #eef8ff;
+    border-color: #b7dff7;
+    color: #0b5d8a;
+}
+
+.jb-share-btn-telegram:hover,
+.jb-topic-pill-telegram:hover {
+    background: #dff2ff;
+    border-color: #7cc0ec;
+    color: #074466;
+}
+
 .jb-related-wrap {
     margin-top: 32px;
 }
@@ -1148,5 +1169,30 @@ body {
         bottom: 18px;
         width: 38px;
         height: 38px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .jb-card-body {
+        padding: 10px 10px 11px;
+        gap: 6px;
+    }
+    .jb-card-title {
+        font-size: 0.84rem;
+        line-height: 1.38;
+        -webkit-line-clamp: 3;
+    }
+    .jb-merchant-label {
+        font-size: 0.72rem;
+    }
+    .jb-pill {
+        font-size: 0.7rem;
+        padding: 1px 6px;
+    }
+    .jb-card-text-cover {
+        padding: 12px;
+    }
+    .jb-card-text-cover .cover-title {
+        font-size: 0.86rem;
     }
 }

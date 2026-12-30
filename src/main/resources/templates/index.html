@@ -13,10 +13,11 @@
     <meta property="og:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
     <meta property="og:type" content="website">
     <meta property="og:url" th:if="${canonicalUrl != null}" th:content="${canonicalUrl}">
-    <meta property="og:image" th:if="${discountPage != null and !discountPage.content.isEmpty() and discountPage.content[0].imageUrl != null and !#strings.isEmpty(discountPage.content[0].imageUrl)}" th:content="${discountPage.content[0].imageUrl}">
+    <meta property="og:image" th:content="${discountPage != null and !discountPage.content.isEmpty() and discountPage.content[0].imageUrl != null and !#strings.isEmpty(discountPage.content[0].imageUrl) ? discountPage.content[0].imageUrl : defaultOgImage}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" th:content="${pageTitle != null ? pageTitle : (merchantName != null ? merchantName + ' 全部優惠 - JetsoBanana' : 'JetsoBanana - 全港著數導航')}">
     <meta name="twitter:description" th:content="${pageDescription != null ? pageDescription : '為你搜羅全港最新超市、飲食、開倉大減價及著數優惠情報！每天更新，幫你慳到盡。'}">
+    <meta name="twitter:image" th:content="${discountPage != null and !discountPage.content.isEmpty() and discountPage.content[0].imageUrl != null and !#strings.isEmpty(discountPage.content[0].imageUrl) ? discountPage.content[0].imageUrl : defaultOgImage}">
     <script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
 
     <th:block th:replace="~{fragments :: favicon}"></th:block>
@@ -72,9 +73,15 @@
             <a href="/guides" class="jb-topic-pill">
                 <span><i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>香港慳錢攻略</span>
             </a>
+            <a th:if="${telegramChannelUrl != null and !telegramChannelUrl.isEmpty()}"
+               th:href="${telegramChannelUrl}" target="_blank" rel="noopener noreferrer"
+               class="jb-topic-pill jb-topic-pill-telegram"
+               onclick="jbTrack('telegram_join_click', { location: 'homepage_topics' })">
+                <span><i class="fa-brands fa-telegram me-1" aria-hidden="true"></i>加入 Telegram 即時著數</span>
+            </a>
         </div>
 
-        <!-- 首頁最新焦點（只顯示有封面圖嘅最新 4 則，方便回頭客 3 秒睇到今日新著數） -->
+        <!-- 首頁最新焦點（只顯示有封面圖嘅最新 4 則，eager 載入加速首屏 LCP） -->
         <section th:if="${grouped == true and spotlightDeals != null and !spotlightDeals.isEmpty()}" class="jb-spotlight-section" aria-label="最新焦點著數">
             <div class="jb-section-head">
                 <h2 class="jb-section-title">
@@ -82,9 +89,9 @@
                 </h2>
                 <a href="/ending-soon" class="jb-section-more">睇即將到期 →</a>
             </div>
-            <div class="row row-cols-2 row-cols-md-4 g-3">
+            <div class="row row-cols-2 row-cols-md-4 g-2 g-sm-3">
                 <th:block th:each="spot : ${spotlightDeals}">
-                    <th:block th:replace="~{fragments :: dealCard(${spot})}"></th:block>
+                    <th:block th:replace="~{fragments :: dealCardEager(${spot})}"></th:block>
                 </th:block>
             </div>
         </section>
@@ -106,7 +113,7 @@
                     </h2>
                     <a th:href="@{/merchant/{name}(name=${group.merchant})}" class="jb-section-more">睇晒全部 →</a>
                 </div>
-                <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+                <div class="row row-cols-2 row-cols-md-3 g-2 g-sm-3">
                     <th:block th:each="discount : ${group.visibleDeals}">
                         <th:block th:replace="~{fragments :: dealCard(${discount})}"></th:block>
                     </th:block>
@@ -117,8 +124,8 @@
             </section>
         </div>
 
-        <!-- 扁平列表：分類／搜尋／商戶頁（4 欄正方形完整海報卡片，貼近港式著數網高密度瀏覽體驗） -->
-        <div th:unless="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="jb-flat-grid row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
+        <!-- 扁平列表：分類／搜尋／商戶頁（手機 2 欄緊湊網格、桌面 4 欄） -->
+        <div th:unless="${grouped == true and merchantGroups != null and !merchantGroups.isEmpty()}" class="jb-flat-grid row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2 g-sm-3">
             <th:block th:each="discount : ${discountPage.content}">
                 <th:block th:replace="~{fragments :: dealCard(${discount})}"></th:block>
             </th:block>
@@ -127,23 +134,55 @@
         <nav th:if="${discountPage.totalPages > 1}" aria-label="分頁導航" class="mt-5">
             <ul class="pagination justify-content-center">
                 <li class="page-item" th:classappend="${discountPage.first} ? 'disabled'">
-                    <a class="page-link text-dark" th:href="@{${currentUrl}(page=${discountPage.number - 1}, keyword=${searchKeyword}, sort=${sort})}" tabindex="-1">上一頁</a>
+                    <span th:if="${discountPage.first}" class="page-link text-muted" aria-disabled="true">上一頁</span>
+                    <a th:unless="${discountPage.first}" class="page-link text-dark"
+                       th:href="${searchKeyword != null} ? @{${currentUrl}(page=${discountPage.number - 1}, keyword=${searchKeyword}, sort=${sort})} : @{${currentUrl}(page=${discountPage.number - 1}, sort=${sort})}">上一頁</a>
                 </li>
                 <li class="page-item"
                     th:each="i : ${#numbers.sequence(0, discountPage.totalPages - 1)}"
                     th:if="${discountPage.totalPages <= 9 or i == 0 or i == discountPage.totalPages - 1 or (i >= discountPage.number - 2 and i <= discountPage.number + 2)}"
                     th:classappend="${i == discountPage.number} ? 'active'">
-                    <a class="page-link" th:style="${i == discountPage.number} ? 'background-color: #171717; border-color: #171717; color: #fff;' : 'color: #333;'" th:href="@{${currentUrl}(page=${i}, keyword=${searchKeyword}, sort=${sort})}" th:text="${i + 1}">1</a>
+                    <a class="page-link" th:style="${i == discountPage.number} ? 'background-color: #171717; border-color: #171717; color: #fff;' : 'color: #333;'"
+                       th:href="${searchKeyword != null} ? @{${currentUrl}(page=${i}, keyword=${searchKeyword}, sort=${sort})} : @{${currentUrl}(page=${i}, sort=${sort})}"
+                       th:text="${i + 1}">1</a>
                 </li>
                 <li class="page-item" th:classappend="${discountPage.last} ? 'disabled'">
-                    <a class="page-link text-dark" th:href="@{${currentUrl}(page=${discountPage.number + 1}, keyword=${searchKeyword}, sort=${sort})}">下一頁</a>
+                    <span th:if="${discountPage.last}" class="page-link text-muted" aria-disabled="true">下一頁</span>
+                    <a th:unless="${discountPage.last}" class="page-link text-dark"
+                       th:href="${searchKeyword != null} ? @{${currentUrl}(page=${discountPage.number + 1}, keyword=${searchKeyword}, sort=${sort})} : @{${currentUrl}(page=${discountPage.number + 1}, sort=${sort})}">下一頁</a>
                 </li>
             </ul>
         </nav>
 
-        <div th:if="${discountPage.empty}" class="text-center py-5 text-muted">
-            <p class="mb-3">暫時搵唔到相關優惠。</p>
-            <a href="/" class="jb-more-btn">返去睇最新優惠</a>
+        <div th:if="${discountPage.empty}" class="jb-empty-state text-center py-5">
+            <p class="mb-2 fw-semibold">暫時搵唔到相關優惠。</p>
+            <p class="text-muted mb-3" style="font-size: 0.9rem;">試下搜尋其他熱門關鍵字，或者睇下我哋整理好嘅香港慳錢攻略：</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                <a href="/search?keyword=%E9%BA%A5%E7%95%B6%E5%8B%9E" class="jb-topic-pill">麥當勞</a>
+                <a href="/search?keyword=%E6%83%A0%E5%BA%B7" class="jb-topic-pill">惠康</a>
+                <a href="/search?keyword=%E7%99%BE%E4%BD%B3" class="jb-topic-pill">百佳</a>
+                <a href="/bogo" class="jb-topic-pill jb-topic-pill-accent">買一送一／半價</a>
+                <a href="/ending-soon" class="jb-topic-pill jb-topic-pill-urgent">最後 3 日</a>
+                <a href="/search?keyword=%E5%B1%88%E8%87%A3%E6%B0%8F" class="jb-topic-pill">屈臣氏</a>
+            </div>
+            <div th:if="${suggestedGuidePath != null}" class="mb-3">
+                <a th:href="${suggestedGuidePath}" class="jb-btn-dark">
+                    <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                    <span>睇相關攻略：<span th:text="${suggestedGuideLabel}"></span></span>
+                </a>
+            </div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a href="/" class="jb-more-btn">返去睇最新優惠</a>
+                <a href="/guides" class="jb-more-btn">全部慳錢攻略</a>
+                <a href="/contact" class="jb-more-btn">想睇邊間商戶？報料話我知</a>
+            </div>
+            <script th:if="${searchKeyword != null}" th:inline="javascript">
+                document.addEventListener('DOMContentLoaded', function () {
+                    if (typeof window.jbTrack === 'function') {
+                        window.jbTrack('search_zero_results', { search_term: /*[[${searchKeyword}]]*/ '' });
+                    }
+                });
+            </script>
         </div>
     </main>
 

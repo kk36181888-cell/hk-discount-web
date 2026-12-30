@@ -510,18 +510,58 @@ public class PageController {
         return "index";
     }
 
-    private static boolean isBogoOrHalfPrice(Discount d) {
+    private static final Pattern BOGO_STRONG_PATTERN = Pattern.compile(
+            "買一送一|買1送1|買二送一|買2送1|第二件半價|第2件半價|半價|出位價|(?<![0-9０-９.])(?:5\\s*折|五折|50%(?!\\d))",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    public static boolean isBogoOrHalfPrice(Discount d) {
         if (d == null) {
             return false;
         }
-        String combined = ((d.getTitle() == null ? "" : d.getTitle()) + " "
-                + (d.getDescription() == null ? "" : d.getDescription())).toLowerCase(Locale.ROOT);
-        for (String kw : List.of("買一送一", "買1送1", "買二送一", "買2送1", "第二件半價", "第2件半價", "半價", "5折", "五折", "50%", "出位價")) {
-            if (combined.contains(kw)) {
-                return true;
-            }
+        String title = d.getTitle() == null ? "" : d.getTitle();
+        if (!title.isBlank() && BOGO_STRONG_PATTERN.matcher(title).find()) {
+            return true;
         }
-        return false;
+        String desc = d.getDescription() == null ? "" : Jsoup.parse(d.getDescription()).text();
+        return !desc.isBlank() && BOGO_STRONG_PATTERN.matcher(desc).find();
+    }
+
+    @GetMapping("/saved")
+    public String saved(Model model) {
+        model.addAttribute("currentUrl", "/saved");
+        model.addAttribute("canonicalUrl", siteBase() + "/saved");
+        return "saved";
+    }
+
+    private static String[] suggestGuideForKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return null;
+        }
+        String k = keyword.toLowerCase(Locale.ROOT);
+        if (k.contains("7-eleven") || k.contains("7-11") || k.contains("7仔")
+                || k.contains("萬寧") || k.contains("mannings") || k.contains("aeon") || k.contains("永旺")) {
+            return new String[]{"/guides/mannings-yuu", "萬寧出位價、AEON 週三新鮮日與 7-Eleven 著數攻略"};
+        }
+        if (k.contains("yuu") || k.contains("印花")) {
+            return new String[]{"/guides/yuu-stamps", "點儲 yuu 印花先最抵？"};
+        }
+        if (k.contains("百佳") || k.contains("pns") || k.contains("惠康") || k.contains("超市")) {
+            return new String[]{"/guides/supermarket-bogo", "香港超市買一送一及出位價搶購攻略"};
+        }
+        if (k.contains("屈臣氏") || k.contains("watsons") || k.contains("藥房") || k.contains("護膚") || k.contains("洗頭")) {
+            return new String[]{"/guides/drugstore-compare", "屈臣氏、萬寧與藥房買個人護理用品格價攻略"};
+        }
+        if (k.contains("外賣") || k.contains("foodpanda") || k.contains("deliveroo") || k.contains("keeta")) {
+            return new String[]{"/guides/delivery-savings", "香港外賣自取與堂食慳錢攻略"};
+        }
+        if (k.contains("麥當勞") || k.contains("kfc") || k.contains("大家樂") || k.contains("大快活") || k.contains("譚仔") || k.contains("午餐")) {
+            return new String[]{"/guides/fastfood-lunch", "香港快餐平日午市 $40 以下慳錢攻略"};
+        }
+        if (k.contains("信用卡") || k.contains("回贈")) {
+            return new String[]{"/guides/credit-card-rebate", "香港超市、餐飲與網購信用卡回贈揀卡攻略"};
+        }
+        return null;
     }
 
     @GetMapping("/search")
@@ -534,7 +574,15 @@ public class PageController {
         sort = normalizeSort(sort);
         Pageable pageable = listPage(page);
         // 🔍 搜尋改行 SearchService：多欄位＋同義詞＋分類詞，唔再淨係逐字對標題同描述
-        model.addAttribute("discountPage", searchService.search(keyword, sort, pageable));
+        Page<Discount> searchResult = searchService.search(keyword, sort, pageable);
+        model.addAttribute("discountPage", searchResult);
+        if (searchResult.isEmpty()) {
+            String[] guide = suggestGuideForKeyword(keyword);
+            if (guide != null) {
+                model.addAttribute("suggestedGuidePath", guide[0]);
+                model.addAttribute("suggestedGuideLabel", guide[1]);
+            }
+        }
         model.addAttribute("currentUrl", "/search");
         model.addAttribute("searchKeyword", keyword);
         model.addAttribute("sort", sort);
@@ -896,7 +944,7 @@ public class PageController {
             }
         }
         
-        List<Discount> relatedDiscounts = discountRepository.findRandomRelatedDiscounts(id);
+        List<Discount> relatedDiscounts = findSmartRelatedDiscounts(discount);
         String metaDesc = buildMetaDescription(discount);
         String canonical = siteBase() + "/discount/" + discount.getId();
         
@@ -907,6 +955,50 @@ public class PageController {
         model.addAttribute("canonicalUrl", canonical);
         model.addAttribute("jsonLd", buildDetailJsonLd(discount, metaDesc, canonical));
         return "detail"; 
+    }
+
+    /**
+     * 詳情頁智能推薦：同商戶優先 → 同分類補位 → 最新公開優惠兜底（最多 3 則）。
+     */
+    private List<Discount> findSmartRelatedDiscounts(Discount current) {
+        List<Discount> allPublished = discountRepository.findAllPublished();
+        String currentMerchant = MerchantNames.canonical(current.getMerchantDisplay());
+        String currentCategory = current.getCategory();
+        Long currentId = current.getId();
+
+        List<Discount> sameMerchant = new ArrayList<>();
+        List<Discount> sameCategory = new ArrayList<>();
+        List<Discount> fallback = new ArrayList<>();
+
+        for (Discount candidate : allPublished) {
+            if (candidate.getId() != null && candidate.getId().equals(currentId)) {
+                continue;
+            }
+            String candMerchant = MerchantNames.canonical(candidate.getMerchantDisplay());
+            if (currentMerchant != null && !currentMerchant.isBlank() && currentMerchant.equals(candMerchant)) {
+                if (sameMerchant.size() < 3) {
+                    sameMerchant.add(candidate);
+                }
+            } else if (currentCategory != null && !currentCategory.isBlank() && currentCategory.equals(candidate.getCategory())) {
+                if (sameCategory.size() < 3) {
+                    sameCategory.add(candidate);
+                }
+            } else if (fallback.size() < 3) {
+                fallback.add(candidate);
+            }
+        }
+
+        List<Discount> result = new ArrayList<>(3);
+        for (Discount d : sameMerchant) {
+            if (result.size() < 3) result.add(d);
+        }
+        for (Discount d : sameCategory) {
+            if (result.size() < 3) result.add(d);
+        }
+        for (Discount d : fallback) {
+            if (result.size() < 3) result.add(d);
+        }
+        return result;
     }
 
     private static boolean isBotUserAgent(String userAgent) {
