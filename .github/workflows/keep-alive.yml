@@ -1,0 +1,25 @@
+name: Keep Alive
+
+on:
+  schedule:
+    - cron: "*/14 23,0-16 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: jetsobanana-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /healthz
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://jetsobanana.com/healthz || true)
+          echo "healthz -> HTTP $code"
+          if [ "$code" != "200" ]; then
+            sleep 15
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://jetsobanana.com/healthz || true)
+            echo "retry healthz -> HTTP $code"
+          fi
