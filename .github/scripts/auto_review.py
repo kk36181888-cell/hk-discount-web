@@ -75,8 +75,8 @@ ALLOWED_PATCH_FIELDS = {
 VALID_CATEGORIES = {"supermarket", "dining", "warehouse", "others"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 INTERNAL_MARKER_RES = (
-    re.compile(r"[（(]\s*(?:帖文發佈於|原帖於)\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}[^）)]*[）)]\s*"),
-    re.compile(r"(?:<br\s*/?>|\s)*(?:帖文發佈於|原帖於)\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*(?:發佈)?[。.,，\s]*"),
+    re.compile(r"[（(]\s*(?:(?:帖文發佈於|原帖於)\s*\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[^）)]*|\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?\s*原帖[^）)]*)[）)]\s*"),
+    re.compile(r"(?:<br\s*/?>|\s)*(?:帖文發佈於|原帖於)\s*\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?\s*(?:發佈)?[。.,，\s]*"),
 )
 
 
@@ -588,7 +588,7 @@ def main() -> int:
 
     now_hk = datetime.datetime.now(HK_TZ)
     today_hk = now_hk.strftime("%Y-%m-%d")
-    is_evening_social = FORCE_SOCIAL or (18 <= now_hk.hour <= 20)
+    is_evening_social = FORCE_SOCIAL or (18 <= now_hk.hour <= 19)
 
     queue_data = review_api("GET", "/queue?hours=6")
     pending = queue_data.get("pending") or []
