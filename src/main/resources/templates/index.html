@@ -51,13 +51,25 @@
             </div>
         </div>
 
-        <!-- 熱門商戶原創 SEO 簡介與相關攻略內連 -->
-        <section th:if="${merchantProfile != null}" class="jb-merchant-intro" aria-label="商戶慳錢貼士">
-            <p class="mb-2" th:text="${merchantProfile.summary}"></p>
-            <a th:href="${merchantProfile.guidePath}" class="jb-merchant-intro-link">
-                <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>
-                延伸閱讀：<span th:text="${merchantProfile.guideLabel}"></span> →
-            </a>
+        <!-- 熱門商戶原創 SEO 簡介、相關攻略內連與合作官方網店直達 -->
+        <section th:if="${merchantProfile != null or merchantAffiliate != null}" class="jb-merchant-intro" aria-label="商戶慳錢貼士">
+            <p class="mb-2" th:if="${merchantProfile != null}" th:text="${merchantProfile.summary}"></p>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <a th:if="${merchantProfile != null}" th:href="${merchantProfile.guidePath}" class="jb-merchant-intro-link">
+                    <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>
+                    延伸閱讀：<span th:text="${merchantProfile.guideLabel}"></span> →
+                </a>
+                <a th:if="${merchantAffiliate != null}"
+                   th:href="${merchantAffiliate.goPath()}"
+                   target="_blank"
+                   rel="sponsored noopener noreferrer"
+                   class="jb-topic-pill jb-topic-pill-accent"
+                   th:attr="data-aff-slug=${merchantAffiliate.slug()}"
+                   onclick="jbTrack('affiliate_click', { partner: this.getAttribute('data-aff-slug'), placement: 'merchant_page' })">
+                    <span th:text="${merchantAffiliate.ctaLabel()}">前往官方網店</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.78em;" aria-hidden="true"></i>
+                </a>
+            </div>
         </section>
 
         <!-- 首頁高搜尋量專題入口 -->

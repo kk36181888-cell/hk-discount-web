@@ -207,6 +207,24 @@
                             </a>
                         </div>
                     </div>
+                    <!-- 📊 商戶均衡監控與聯盟變現概覽 -->
+                    <div class="px-3 py-2 bg-light border-bottom d-flex flex-wrap gap-2 align-items-center justify-content-between" style="font-size: 0.82rem;">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                                  th:if="${missingTier1 != null and !missingTier1.isEmpty()}"
+                                  th:text="'缺貨第一梯隊：' + ${#strings.listJoin(missingTier1, '、')}"></span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle"
+                                  th:if="${missingTier1 != null and missingTier1.isEmpty()}">第一梯隊商戶全覆蓋</span>
+                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle"
+                                  th:if="${overrepresentedMerchants != null and !overrepresentedMerchants.isEmpty()}">
+                                佔比偏高：<th:block th:each="om, st : ${overrepresentedMerchants}"><span th:text="${om.merchant()} + '(' + ${om.count()} + ')' + (${!st.last} ? '、' : '')"></span></th:block>
+                            </span>
+                        </div>
+                        <div class="text-muted">
+                            <i class="fa-solid fa-coins text-warning me-1"></i>
+                            聯盟夥伴 <strong th:text="${configuredAffiliateCount != null ? configuredAffiliateCount : 0}">0</strong>/8｜點擊 <strong th:text="${totalAffiliateClicks != null ? totalAffiliateClicks : 0}">0</strong>
+                        </div>
+                    </div>
                     <!-- 🔎 狀態篩選列與快速搜尋 -->
                     <div class="px-3 py-2 bg-white border-bottom d-flex gap-1 flex-wrap align-items-center justify-content-between">
                         <div class="d-flex gap-1 flex-wrap align-items-center">

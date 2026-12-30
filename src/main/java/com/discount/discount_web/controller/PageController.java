@@ -9,11 +9,13 @@ import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.repository.LoginAttemptRepository;
 import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
+import com.discount.discount_web.service.AffiliateService;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
 import com.discount.discount_web.service.DescriptionCleaner;
 import com.discount.discount_web.service.ErrorAlertService;
 import com.discount.discount_web.service.ImageRehostService;
+import com.discount.discount_web.service.MerchantCoverageService;
 import com.discount.discount_web.service.MerchantGrouping;
 import com.discount.discount_web.service.MerchantNames;
 import com.discount.discount_web.service.MerchantProfiles;
@@ -90,6 +92,12 @@ public class PageController {
 
     @Autowired
     private ErrorAlertService errorAlertService;
+
+    @Autowired
+    private AffiliateService affiliateService;
+
+    @Autowired
+    private MerchantCoverageService merchantCoverageService;
 
     @Value("${daybuy.admin.username}")
     private String adminUsername;
@@ -760,6 +768,7 @@ public class PageController {
         String canonical = siteBase() + path;
         model.addAttribute("canonicalUrl", canonical);
         model.addAttribute("jsonLd", buildGuideJsonLd(title, description, canonical));
+        model.addAttribute("guideAffiliates", affiliateService.findForGuide(path));
     }
 
     @GetMapping("/guides/yuu-stamps")
@@ -890,6 +899,7 @@ public class PageController {
         model.addAttribute("sort", sort);
         model.addAttribute("merchantName", canonicalName);
         model.addAttribute("merchantProfile", MerchantProfiles.find(canonicalName));
+        model.addAttribute("merchantAffiliate", affiliateService.findForMerchant(canonicalName));
         model.addAttribute("pageTitle", canonicalName + " 全部優惠 - JetsoBanana");
         model.addAttribute("pageDescription", "一次睇晒 " + canonicalName + " 最新香港著數優惠情報，每日更新。");
         model.addAttribute("canonicalUrl", siteBase() + "/merchant/" + UriUtils.encodePathSegment(canonicalName, StandardCharsets.UTF_8));
@@ -949,6 +959,7 @@ public class PageController {
         String canonical = siteBase() + "/discount/" + discount.getId();
         
         model.addAttribute("discount", discount);
+        model.addAttribute("dealAffiliate", affiliateService.findForMerchant(discount.getMerchantDisplay()));
         model.addAttribute("extraImages", extraImages);
         model.addAttribute("relatedDiscounts", relatedDiscounts);
         model.addAttribute("metaDescription", metaDesc);
@@ -1268,6 +1279,11 @@ public class PageController {
         model.addAttribute("currentPage", safePage);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("alertEnabled", errorAlertService.isEnabled());
+        MerchantCoverageService.CoverageReport coverage = merchantCoverageService.analyze(all);
+        model.addAttribute("missingTier1", coverage.missingTier1());
+        model.addAttribute("overrepresentedMerchants", coverage.overrepresented());
+        model.addAttribute("configuredAffiliateCount", affiliateService.countConfigured());
+        model.addAttribute("totalAffiliateClicks", affiliateService.totalClicks());
     }
 
     @GetMapping("/daybuy-hq")

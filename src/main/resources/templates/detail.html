@@ -110,10 +110,21 @@
                 <!-- 正文直接自然呈現，唔再硬加官腔「優惠詳細圖文內容」標題 -->
                 <div class="rich-content mb-4" th:utext="${renderedDescription != null ? renderedDescription : discount.description}"></div>
 
-                <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰 -->
-                <div class="mb-4" th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}">
-                    <a th:href="${discount.sourceUrl}" target="_blank" rel="noopener noreferrer" class="jb-cta-primary" onclick="trackOutboundClick(this.href)">
+                <!-- 主按鈕：唯一醒目深色主掣，視覺層次清晰；如該商戶設有合作網店再配第二按鈕 -->
+                <div class="mb-4 d-flex flex-column gap-2" th:if="${(discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()) or dealAffiliate != null}">
+                    <a th:if="${discount.sourceUrl != null and !discount.sourceUrl.trim().isEmpty()}"
+                       th:href="${discount.sourceUrl}" target="_blank" rel="noopener noreferrer" class="jb-cta-primary" onclick="trackOutboundClick(this.href)">
                         <span>去原帖睇詳情</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
+                    </a>
+                    <a th:if="${dealAffiliate != null}"
+                       th:href="${dealAffiliate.goPath()}"
+                       target="_blank"
+                       rel="sponsored noopener noreferrer"
+                       class="jb-cta-affiliate"
+                       th:attr="data-aff-slug=${dealAffiliate.slug()}"
+                       onclick="jbTrack('affiliate_click', { partner: this.getAttribute('data-aff-slug'), placement: 'deal_detail' })">
+                        <span th:text="'直接' + ${dealAffiliate.ctaLabel()} + '（免登入睇最新價）'">前往官方網店</span>
                         <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.85em;"></i>
                     </a>
                 </div>
