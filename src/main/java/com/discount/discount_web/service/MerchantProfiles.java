@@ -78,6 +78,30 @@ public final class MerchantProfiles {
         PROFILES.put("迪卡儂", new Profile(
                 "迪卡儂（Decathlon）主打高性價比行山、跑步、露營、單車及健身裝備，換季清貨與節日快閃常有低至半價減價，並支援網購門市免費自取。",
                 "/guides/online-shopping", "香港網購免運與門市自取攻略"));
+        PROFILES.put("Don Don Donki", new Profile(
+                "Don Don Donki（驚安之殿堂）主打日本直送零食、生鮮刺身、和牛、藥妝及生活雜貨，定期推出限定感謝價、季節日本食品節及會員 App 積分換購優惠。",
+                "/guides/supermarket-tips", "超市格價 5 個習慣"));
+        PROFILES.put("一田", new Profile(
+                "一田（YATA）百貨及超市每年舉行兩次大型「一田購物優惠日」，平日亦常設日本食品節、每週超市特價及 YATA-Fans 會員印花換購，買生鮮糧油同廚具特別划算。",
+                "/guides/seasonal-shopping", "香港節日辦年貨與開倉時間表攻略"));
+        PROFILES.put("譚仔三哥", new Profile(
+                "譚仔三哥米線定期推出期間限定新口味米線、下午茶超值配搭、小食加配優惠及官方 App 會員電子券，堂食或手機落單自取都常有折扣。",
+                "/guides/fastfood-lunch", "香港快餐平日午市 $40 以下攻略"));
+        PROFILES.put("譚仔雲南米線", new Profile(
+                "譚仔雲南米線常推午市及下午茶優惠套餐、限定小食特價及會員 App 積分換領優惠券，經手機提早落單外賣自取既省排隊時間又常享專屬著數。",
+                "/guides/fastfood-lunch", "香港快餐平日午市 $40 以下攻略"));
+        PROFILES.put("Starbucks", new Profile(
+                "Starbucks 星巴克香港不定期推出飲品買一送一、下午茶組合優惠、Starbucks Rewards 會員雙倍星星及自攜杯減價，留意官方 App 推廣隨時慳返一半咖啡錢。",
+                "/guides/delivery-savings", "香港外賣自取與堂食慳錢攻略"));
+        PROFILES.put("吉野家", new Profile(
+                "吉野家主打日式牛肉飯、火鍋及早午茶晚超值套餐，官方 App 同社交專頁經常派發電子優惠券、一人火鍋限定折扣及外賣自取減價。",
+                "/guides/fastfood-lunch", "香港快餐平日午市 $40 以下攻略"));
+        PROFILES.put("HKTVmall", new Profile(
+                "HKTVmall 涵蓋超市糧油、日韓零食、個人護理及大小家電，每日設有快閃團購、VIP 會員日折上折及滿額免運費，重貨配合門市自取最易湊單慳運費。",
+                "/guides/online-shopping", "香港網購免運費與湊單慳錢攻略"));
+        PROFILES.put("百老匯", new Profile(
+                "百老匯（Broadway）主打手機數碼、相機、冷氣雪櫃及大小家電，經常推出指定信用卡簽賬回贈、現金折扣及限定贈品，買大件電器前建議同豐澤及網店一併格價。",
+                "/guides/credit-card-rebate", "香港網購與家電信用卡回贈攻略"));
     }
 
     private MerchantProfiles() {}

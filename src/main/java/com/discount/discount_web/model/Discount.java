@@ -187,6 +187,13 @@ public class Discount {
             if (title.contains("迪卡儂") || title.contains("Decathlon")) { return "迪卡儂"; }
             if (title.contains("美心 MX") || title.contains("美心MX") || title.contains("Maxim's MX")) { return "美心 MX"; }
             if (title.contains("UNIQLO") || title.contains("優衣庫")) { return "UNIQLO"; }
+            if (title.contains("一田") || title.contains("YATA")) { return "一田"; }
+            if (title.contains("譚仔三哥") || title.contains("SamGor")) { return "譚仔三哥"; }
+            if (title.contains("譚仔")) { return "譚仔雲南米線"; }
+            if (title.contains("Starbucks") || title.contains("星巴克")) { return "Starbucks"; }
+            if (title.contains("吉野家") || title.contains("Yoshinoya")) { return "吉野家"; }
+            if (title.contains("HKTVmall") || title.contains("HKTV mall")) { return "HKTVmall"; }
+            if (title.contains("百老匯") || title.contains("Broadway")) { return "百老匯"; }
         }
         if (sourceName != null && !sourceName.trim().isEmpty()) { return MerchantNames.canonical(sourceName.trim()); }
         return null;

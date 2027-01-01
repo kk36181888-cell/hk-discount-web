@@ -63,7 +63,17 @@ public class SearchService {
         SYNONYMS.put("五折", List.of("五折", "5折", "半價", "50%"));
         SYNONYMS.put("星巴克", List.of("starbucks", "星巴克"));
         SYNONYMS.put("starbucks", List.of("starbucks", "星巴克"));
-        SYNONYMS.put("譚仔", List.of("譚仔", "三哥", "tamjai"));
+        SYNONYMS.put("譚仔", List.of("譚仔", "三哥", "譚仔三哥", "譚仔雲南米線", "tamjai"));
+        SYNONYMS.put("譚仔三哥", List.of("譚仔三哥", "三哥", "譚仔", "samgor"));
+        SYNONYMS.put("三哥", List.of("譚仔三哥", "三哥", "samgor"));
+        SYNONYMS.put("一田", List.of("一田", "yata"));
+        SYNONYMS.put("yata", List.of("一田", "yata"));
+        SYNONYMS.put("吉野家", List.of("吉野家", "yoshinoya"));
+        SYNONYMS.put("yoshinoya", List.of("吉野家", "yoshinoya"));
+        SYNONYMS.put("hktvmall", List.of("hktvmall", "hktv", "香港電視"));
+        SYNONYMS.put("hktv", List.of("hktvmall", "hktv"));
+        SYNONYMS.put("百老匯", List.of("百老匯", "broadway"));
+        SYNONYMS.put("broadway", List.of("百老匯", "broadway"));
         SYNONYMS.put("萬寧", List.of("萬寧", "mannings"));
         SYNONYMS.put("屈臣氏", List.of("屈臣氏", "watsons"));
         SYNONYMS.put("豐澤", List.of("豐澤", "fortress"));
