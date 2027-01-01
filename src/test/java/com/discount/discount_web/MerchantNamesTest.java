@@ -1,11 +1,13 @@
 package com.discount.discount_web;
 
 import com.discount.discount_web.service.MerchantNames;
+import com.discount.discount_web.service.MerchantProfiles;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class MerchantNamesTest {
@@ -45,5 +47,21 @@ class MerchantNamesTest {
         assertEquals(List.of("必勝客", "必勝客 Pizza Hut", "Pizza Hut"), MerchantNames.variants("Pizza Hut"));
         assertEquals(List.of("麥當勞", "McDonald's"), MerchantNames.variants("McDonald's"));
         assertEquals(List.of("惠康"), MerchantNames.variants("惠康"));
+    }
+
+    @Test
+    void newTier2HkBrandsNormalizeAndHaveSeoProfiles() {
+        assertEquals("一田", MerchantNames.canonical("YATA 一田"));
+        assertEquals("一田", MerchantNames.canonical("一田百貨"));
+        assertEquals("譚仔三哥", MerchantNames.canonical("TamJai SamGor"));
+        assertEquals("譚仔雲南米線", MerchantNames.canonical("譚仔"));
+        assertEquals("Starbucks", MerchantNames.canonical("星巴克"));
+        assertEquals("吉野家", MerchantNames.canonical("Yoshinoya"));
+        assertEquals("HKTVmall", MerchantNames.canonical("HKTV mall"));
+        assertEquals("百老匯", MerchantNames.canonical("Broadway Lifestyle"));
+
+        for (String brand : List.of("Don Don Donki", "一田", "譚仔三哥", "譚仔雲南米線", "Starbucks", "吉野家", "HKTVmall", "百老匯")) {
+            assertNotNull(MerchantProfiles.find(brand), "Missing SEO profile for " + brand);
+        }
     }
 }

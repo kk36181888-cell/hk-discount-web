@@ -103,7 +103,7 @@ public class AffiliateService {
                 "重貨糧油、紙巾飲品及日韓零食一站式格價，配搭免運門檻更抵。",
                 "去 HKTVmall 格價",
                 sanitizeHttpsUrl(hktvmallUrl), "AFFILIATE_HKTVMALL_URL",
-                Set.of(),
+                Set.of("HKTVmall"),
                 Set.of("/guides/online-shopping", "/guides/supermarket-bogo", "/guides/supermarket-tips", "/guides/drugstore-compare")
         ));
         register(new Partner(

@@ -64,6 +64,26 @@ public final class MerchantNames {
         register("AEON Hong Kong", "AEON");
         register("Donki", "Don Don Donki");
         register("驚安之殿堂", "Don Don Donki");
+        register("DON DON DONKI Hong Kong", "Don Don Donki");
+        register("YATA", "一田");
+        register("YATA 一田", "一田");
+        register("一田百貨", "一田");
+        register("一田超市", "一田");
+        register("譚仔三哥米線", "譚仔三哥");
+        register("TamJai SamGor", "譚仔三哥");
+        register("三哥", "譚仔三哥");
+        register("譚仔", "譚仔雲南米線");
+        register("TamJai", "譚仔雲南米線");
+        register("星巴克", "Starbucks");
+        register("Starbucks Hong Kong", "Starbucks");
+        register("香港星巴克", "Starbucks");
+        register("Yoshinoya", "吉野家");
+        register("吉野家香港", "吉野家");
+        register("HKTV mall", "HKTVmall");
+        register("HKTVmall 香港電視網購", "HKTVmall");
+        register("Broadway", "百老匯");
+        register("百老匯電器", "百老匯");
+        register("Broadway Lifestyle", "百老匯");
     }
 
     private static void register(String variant, String canonical) {
