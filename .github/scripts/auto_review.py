@@ -60,6 +60,9 @@ _discovered_vision_models: list[str] | None = None
 _discovered_text_models: list[str] | None = None
 _sticky_vision_model: str | None = None
 _sticky_text_model: str | None = None
+_dead_vision_models: set[str] = set()
+_dead_text_models: set[str] = set()
+MAX_RUNTIME_SECONDS = 450
 
 ALLOWED_PATCH_FIELDS = {
     "title",
@@ -279,91 +282,79 @@ def call_openrouter_json(
 
     vision_pool, text_pool = discover_openrouter_models()
     candidates = vision_pool if is_vision else text_pool
+    dead_pool = _dead_vision_models if is_vision else _dead_text_models
+    live_candidates = [m for m in candidates if m not in dead_pool]
+    if not live_candidates:
+        # All models failed earlier in this run; only try the top 2 quickly in case limits cleared
+        live_candidates = candidates[:2]
     sticky = _sticky_vision_model if is_vision else _sticky_text_model
-    if sticky and sticky in candidates:
-        candidates = [sticky] + [m for m in candidates if m != sticky]
+    if sticky and sticky in live_candidates:
+        live_candidates = [sticky] + [m for m in live_candidates if m != sticky]
 
-    # Try full pool once; if vision models hit transient 429/503, retry top 2 after a brief pause
-    attempts = list(candidates)
-    retry_candidates = [m for m in candidates if m != "openrouter/free"][:2]
-
-    def try_models(model_list: list[str]) -> tuple[dict[str, Any] | None, Exception | None, bool]:
-        last_err: Exception | None = None
-        saw_transient = False
-        for model in model_list:
-            body: dict[str, Any] = {
-                "model": model,
-                "messages": [{"role": "user", "content": content}],
-                "temperature": 0.1,
-                "max_tokens": 4096,
-            }
-            if model != "openrouter/free":
-                body["reasoning"] = {"effort": "low"}
-            try:
-                resp = http_json(
-                    "POST",
-                    url,
-                    headers={
-                        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                        "HTTP-Referer": BASE_URL,
-                        "X-Title": "JetsoBanana Auto-Review",
-                    },
-                    payload=body,
-                    timeout=90,
+    last_err: Exception | None = None
+    for model in live_candidates:
+        body: dict[str, Any] = {
+            "model": model,
+            "messages": [{"role": "user", "content": content}],
+            "temperature": 0.1,
+            "max_tokens": 4096,
+        }
+        if model != "openrouter/free":
+            body["reasoning"] = {"effort": "low"}
+        try:
+            resp = http_json(
+                "POST",
+                url,
+                headers={
+                    "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                    "HTTP-Referer": BASE_URL,
+                    "X-Title": "JetsoBanana Auto-Review",
+                },
+                payload=body,
+                timeout=35,
+            )
+            choices = resp.get("choices") or []
+            if not choices:
+                raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
+            msg = choices[0].get("message") or {}
+            raw_text = msg.get("content")
+            if isinstance(raw_text, list):
+                raw_text = "".join(
+                    str(part.get("text", "")) for part in raw_text if isinstance(part, dict)
                 )
-                choices = resp.get("choices") or []
-                if not choices:
-                    raise RuntimeError(f"No choices returned from OpenRouter {model}: {str(resp)[:200]}")
-                msg = choices[0].get("message") or {}
-                raw_text = msg.get("content")
-                if isinstance(raw_text, list):
-                    raw_text = "".join(
-                        str(part.get("text", "")) for part in raw_text if isinstance(part, dict)
-                    )
-                text = (raw_text or "").strip()
-                if not text:
-                    raise RuntimeError(
-                        f"Empty content from {model} (finish_reason={choices[0].get('finish_reason')})"
-                    )
-                parsed = parse_llm_json(text)
-                if is_vision:
-                    _sticky_vision_model = model
-                else:
-                    _sticky_text_model = model
-                print(f"OpenRouter {'vision' if is_vision else 'text'} model succeeded: {model}")
-                return parsed, None, False
-            except urllib.error.HTTPError as e:
-                err_body = ""
-                try:
-                    err_body = e.read().decode("utf-8", errors="replace")[:300]
-                except Exception:
-                    pass
-                last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
-                print(f"Model {model} failed: {last_err}", file=sys.stderr)
+            text = (raw_text or "").strip()
+            if not text:
+                raise RuntimeError(
+                    f"Empty content from {model} (finish_reason={choices[0].get('finish_reason')})"
+                )
+            parsed = parse_llm_json(text)
+            if is_vision:
+                _sticky_vision_model = model
+            else:
+                _sticky_text_model = model
+            print(f"OpenRouter {'vision' if is_vision else 'text'} model succeeded: {model}")
+            return parsed
+        except urllib.error.HTTPError as e:
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            last_err = RuntimeError(f"OpenRouter {model} HTTP {e.code}: {err_body}")
+            print(f"Model {model} failed: {last_err}", file=sys.stderr)
+            if e.code in (400, 404, 429, 500, 502, 503):
+                dead_pool.add(model)
                 if e.code in (429, 502, 503):
-                    saw_transient = True
-                    time.sleep(2)
-                    continue
-                if e.code in (400, 404, 500):
-                    continue
-                raise last_err
-            except Exception as e:
-                last_err = e
-                print(f"Model {model} failed: {e}", file=sys.stderr)
+                    time.sleep(0.5)
                 continue
-        return None, last_err, saw_transient
+            raise last_err
+        except Exception as e:
+            last_err = e
+            print(f"Model {model} failed: {e}", file=sys.stderr)
+            if "Empty content" in str(e) or "timed out" in str(e).lower():
+                dead_pool.add(model)
+            continue
 
-    result, last_err, saw_transient = try_models(attempts)
-    if result is not None:
-        return result
-    if is_vision and saw_transient and retry_candidates:
-        print("All vision models hit transient 429/503; waiting 5s before one short retry...", file=sys.stderr)
-        time.sleep(5)
-        result, retry_err, _ = try_models(retry_candidates)
-        if result is not None:
-            return result
-        if retry_err is not None:
-            last_err = retry_err
     raise last_err or RuntimeError("All OpenRouter free models failed")
 
 
@@ -605,8 +596,13 @@ def main() -> int:
     deleted_lines: list[str] = []
     error_lines: list[str] = []
     od_feedback_notes: list[str] = []
+    run_started = time.monotonic()
 
     for deal in pending:
+        if time.monotonic() - run_started > MAX_RUNTIME_SECONDS:
+            print("Approaching job time budget; leaving remaining pending deals for next slot.", file=sys.stderr)
+            error_lines.append(f"#{deal['id']} {deal.get('merchant') or ''}（本輪超時預算，下輪續審）")
+            break
         deal_id = deal["id"]
         title = deal.get("title") or f"#{deal_id}"
         merchant = deal.get("merchant") or ""
