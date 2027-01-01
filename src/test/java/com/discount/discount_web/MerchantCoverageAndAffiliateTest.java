@@ -5,6 +5,7 @@ import com.discount.discount_web.repository.AffiliateClickStatRepository;
 import com.discount.discount_web.repository.DiscountRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.AffiliateService;
+import com.discount.discount_web.service.AutoReviewTriggerService;
 import com.discount.discount_web.service.MerchantCoverageService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -151,5 +152,26 @@ class MerchantCoverageAndAffiliateTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/go/fortress\"")))
                 .andExpect(content().string(containsString("免登入睇最新價")));
+    }
+
+    @Test
+    void autoReviewTriggerDisabledWithoutTokenAndBuildsValidDispatchUrlWhenConfigured() {
+        AutoReviewTriggerService disabled = new AutoReviewTriggerService("", "owner/repo", "auto-review.yml", "main", 180);
+        try {
+            assertFalse(disabled.isEnabled());
+            assertFalse(disabled.scheduleTrigger());
+        } finally {
+            disabled.shutdown();
+        }
+
+        AutoReviewTriggerService enabled = new AutoReviewTriggerService("ghp_dummy", "kk36181888-cell/hk-discount-web", "auto-review.yml", "main", 180);
+        try {
+            assertTrue(enabled.isEnabled());
+            assertEquals(
+                    "https://api.github.com/repos/kk36181888-cell/hk-discount-web/actions/workflows/auto-review.yml/dispatches",
+                    enabled.buildDispatchUrl());
+        } finally {
+            enabled.shutdown();
+        }
     }
 }

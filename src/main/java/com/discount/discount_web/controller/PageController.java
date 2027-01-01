@@ -10,6 +10,7 @@ import com.discount.discount_web.repository.LoginAttemptRepository;
 import com.discount.discount_web.repository.ReviewFeedbackRepository;
 import com.discount.discount_web.security.JwtUtil;
 import com.discount.discount_web.service.AffiliateService;
+import com.discount.discount_web.service.AutoReviewTriggerService;
 import com.discount.discount_web.service.CloudinaryService;
 import com.discount.discount_web.service.DateExtractor;
 import com.discount.discount_web.service.DescriptionCleaner;
@@ -98,6 +99,9 @@ public class PageController {
 
     @Autowired
     private MerchantCoverageService merchantCoverageService;
+
+    @Autowired
+    private AutoReviewTriggerService autoReviewTriggerService;
 
     @Value("${daybuy.admin.username}")
     private String adminUsername;
@@ -1543,7 +1547,10 @@ public class PageController {
             }
         }
 
-        discountRepository.save(discount);
+        Discount saved = discountRepository.save(discount);
+        if ("PENDING".equals(saved.getStatus())) {
+            autoReviewTriggerService.scheduleTrigger();
+        }
         if (!warnings.isEmpty()) {
             redirectAttributes.addFlashAttribute("saveWarnings", warnings);
         }
