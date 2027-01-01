@@ -460,10 +460,16 @@ def audit_deal_with_vision(
     except Exception as vision_err:
         print(
             f"All vision models failed for #{deal.get('id')} ({vision_err}); "
-            "falling back to text-only QA (cover image verified reachable).",
+            "strict vision-only policy: deferring instead of blind text approval.",
             file=sys.stderr,
         )
-        return audit_deal_text_fallback(deal, today_hk)
+        return {
+            "action": "defer",
+            "reason": "視覺模型暫時限流，未核對海報原圖絕不盲批（暫留待審）",
+            "patch": {},
+            "feedback_for_od": "",
+            "_mode": "vision_unavailable",
+        }
 
 
 def sanitize_patch(raw_patch: Any) -> dict[str, Any]:
