@@ -37,7 +37,16 @@ FORCE_SOCIAL = os.environ.get("FORCE_SOCIAL", "false").strip().lower() == "true"
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
 HK_TZ = datetime.timezone(datetime.timedelta(hours=8))
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+PREFERRED_GEMINI_MODELS = (
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.0-flash",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+)
+_discovered_gemini_models: list[str] | None = None
+_sticky_gemini_model: str | None = None
+_dead_gemini_models: set[str] = set()
 PREFERRED_OPENROUTER_VISION_MODELS = (
     "google/gemma-4-31b-it:free",
     "google/gemma-4-26b-a4b-it:free",
@@ -177,9 +186,70 @@ def download_image(url: str) -> tuple[str, str]:
     raise last_err or ValueError("Image download failed")
 
 
+def discover_gemini_models() -> list[str]:
+    global _discovered_gemini_models
+    if _discovered_gemini_models is not None:
+        return list(_discovered_gemini_models)
+
+    live_flash: list[str] = []
+    live_other: list[str] = []
+    skip_tokens = ("embedding", "imagen", "veo", "tts", "audio", "aqa", "robotics", "computer-use", "deep-research", "learnlm", "gemma")
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}&pageSize=100"
+        catalog = http_json("GET", url, timeout=15)
+        for item in catalog.get("models") or []:
+            methods = item.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            raw_name = str(item.get("name") or "").strip()
+            mid = raw_name[7:] if raw_name.startswith("models/") else raw_name
+            lower = mid.lower()
+            if not lower.startswith("gemini-") or any(tok in lower for tok in skip_tokens):
+                continue
+            if "flash" in lower:
+                live_flash.append(mid)
+            else:
+                live_other.append(mid)
+    except Exception as e:
+        print(f"Gemini model discovery failed (using static defaults): {e}", file=sys.stderr)
+
+    def version_key(name: str) -> tuple[int, float, int]:
+        m = re.search(r"gemini-(\d+(?:\.\d+)?)", name.lower())
+        ver = float(m.group(1)) if m else 0.0
+        is_lite = 0 if "lite" in name.lower() else 1
+        is_preview = 0 if ("preview" in name.lower() or "exp" in name.lower()) else 1
+        return (is_lite, ver, is_preview)
+
+    live_flash.sort(key=version_key, reverse=True)
+    live_other.sort(key=version_key, reverse=True)
+
+    seen: set[str] = set()
+    out: list[str] = []
+    live_set = set(live_flash) | set(live_other)
+    for m in PREFERRED_GEMINI_MODELS:
+        if (not live_set or m in live_set) and m not in seen:
+            out.append(m)
+            seen.add(m)
+    for m in live_flash + live_other[:2]:
+        if m not in seen:
+            out.append(m)
+            seen.add(m)
+
+    _discovered_gemini_models = out or list(PREFERRED_GEMINI_MODELS)
+    print(f"Gemini live model pool ready ({len(_discovered_gemini_models)}): {', '.join(_discovered_gemini_models[:6])}")
+    return list(_discovered_gemini_models)
+
+
 def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    global _sticky_gemini_model
+    candidates = [m for m in discover_gemini_models() if m not in _dead_gemini_models]
+    if not candidates:
+        candidates = discover_gemini_models()[:2]
+    if _sticky_gemini_model and _sticky_gemini_model in candidates:
+        candidates = [_sticky_gemini_model] + [m for m in candidates if m != _sticky_gemini_model]
+
     last_err: Exception | None = None
-    for model in GEMINI_MODELS:
+    for model in candidates:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={GEMINI_API_KEY}"
@@ -192,13 +262,16 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
             },
         }
         try:
-            resp = http_json("POST", url, payload=body, timeout=60)
-            candidates = resp.get("candidates") or []
-            if not candidates:
+            resp = http_json("POST", url, payload=body, timeout=45)
+            candidates_resp = resp.get("candidates") or []
+            if not candidates_resp:
                 raise RuntimeError(f"No candidates returned from {model}")
-            text_parts = candidates[0].get("content", {}).get("parts") or []
+            text_parts = candidates_resp[0].get("content", {}).get("parts") or []
             text = "".join(p.get("text", "") for p in text_parts).strip()
-            return parse_llm_json(text)
+            parsed = parse_llm_json(text)
+            _sticky_gemini_model = model
+            print(f"Gemini model succeeded: {model}")
+            return parsed
         except urllib.error.HTTPError as e:
             err_body = ""
             try:
@@ -206,11 +279,18 @@ def call_gemini_json(parts: list[dict[str, Any]]) -> dict[str, Any]:
             except Exception:
                 pass
             last_err = RuntimeError(f"Gemini {model} HTTP {e.code}: {err_body}")
-            if e.code in (404, 429, 500, 503):
+            print(f"Gemini model {model} failed: {last_err}", file=sys.stderr)
+            if e.code in (400, 404):
+                _dead_gemini_models.add(model)
+                continue
+            if e.code in (429, 500, 503):
+                _dead_gemini_models.add(model)
+                time.sleep(0.5)
                 continue
             raise last_err
         except Exception as e:
             last_err = e
+            print(f"Gemini model {model} failed: {e}", file=sys.stderr)
             continue
     raise last_err or RuntimeError("All Gemini models failed")
 
@@ -361,15 +441,23 @@ def call_openrouter_json(
 def call_llm_json(
     prompt: str, image_mime: str | None = None, image_b64: str | None = None
 ) -> dict[str, Any]:
+    gemini_err: Exception | None = None
     if GEMINI_API_KEY:
         parts: list[dict[str, Any]] = []
         if image_mime and image_b64:
             parts.append({"inlineData": {"mimeType": image_mime, "data": image_b64}})
         parts.append({"text": prompt})
-        return call_gemini_json(parts)
+        try:
+            return call_gemini_json(parts)
+        except Exception as e:
+            gemini_err = e
+            if OPENROUTER_API_KEY:
+                print(f"Gemini failed ({e}); falling back to OpenRouter vision/text pool...", file=sys.stderr)
+            else:
+                raise
     if OPENROUTER_API_KEY:
         return call_openrouter_json(prompt, image_mime=image_mime, image_b64=image_b64)
-    raise RuntimeError("Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured")
+    raise gemini_err or RuntimeError("Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured")
 def audit_deal_text_fallback(deal: dict[str, Any], today_hk: str) -> dict[str, Any]:
     prompt = f"""你係香港著數網 JetsoBanana 嘅嚴格資料審核員（純文字備援 QA，封面圖已確認正常可讀取但視覺模型暫時限流）。今日香港日期係 {today_hk}。
 請審核下面呢筆待審優惠草稿，判斷應該：
